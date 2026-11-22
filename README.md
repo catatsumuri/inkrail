@@ -93,7 +93,11 @@ Starts four processes concurrently:
 - React 19 + TypeScript + Vite
 - [shadcn/ui](https://ui.shadcn.com) + [Radix UI](https://www.radix-ui.com) components
 - Tailwind CSS
-- `@erag/lang-sync-inertia` — `lang()` / `__()` hook for translations in React components
+- `@erag/lang-sync-inertia` ^3.1.1 — `lang()` / `__()` hook for translations in React components
+
+Version 3.1.1 fixes placeholder replacement when a key is missing from the shared dictionary. The original key becomes the fallback text, so `__(':browser on :platform', { browser: 'Chrome', platform: 'Linux' })` returns `Chrome on Linux` even without a translation. Inline plural strings also work with `transChoice()` / `trans_choice()`, and empty translations remain empty. See the [upstream release notes](https://github.com/eramitgupta/lang-sync-inertia/releases/tag/v3.1.1).
+
+Existing applications should update with `npm install '@erag/lang-sync-inertia@^3.1.1'` and rebuild with `npm run build`. Continue registering source strings and translations in `lang/vendor-patches/`; the fallback does not provide translations for other locales.
 
 ### How translations reach the frontend
 

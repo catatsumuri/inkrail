@@ -93,7 +93,11 @@ composer dev
 - React 19 + TypeScript + Vite
 - [shadcn/ui](https://ui.shadcn.com) + [Radix UI](https://www.radix-ui.com) コンポーネント
 - Tailwind CSS
-- `@erag/lang-sync-inertia` — React コンポーネント内で翻訳を扱う `lang()` / `__()` フック
+- `@erag/lang-sync-inertia` ^3.1.1 — React コンポーネント内で翻訳を扱う `lang()` / `__()` フック
+
+3.1.1では、共有辞書にキーがない場合もプレースホルダーが置換されます。元のキーをフォールバック文言として使うため、翻訳がなくても `__(':browser on :platform', { browser: 'Chrome', platform: 'Linux' })` は `Chrome on Linux` を返します。`transChoice()` / `trans_choice()` に直接渡した複数形も処理され、空文字の翻訳は空文字のまま維持されます。[上流のリリースノート](https://github.com/eramitgupta/lang-sync-inertia/releases/tag/v3.1.1)も参照してください。
+
+既存のアプリケーションは `npm install '@erag/lang-sync-inertia@^3.1.1'` で更新し、`npm run build` で再ビルドしてください。フォールバックで他言語の訳文が補われるわけではないため、原文と翻訳は引き続き `lang/vendor-patches/` に登録します。
 
 ### 翻訳がフロントエンドに届くまで
 
