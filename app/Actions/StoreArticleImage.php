@@ -29,16 +29,22 @@ class StoreArticleImage
         $disk = Storage::disk(ArticleImage::disk());
 
         if (! $image->exists || ! $disk->exists($image->storagePath())) {
-            $disk->put($image->storagePath(), $bytes);
+            if (! $disk->put($image->storagePath(), $bytes)) {
+                throw new RuntimeException('The article image could not be stored.');
+            }
         }
 
         if ($image->exists) {
-            $image->touch();
+            if (! $image->touch()) {
+                throw new RuntimeException('The article image metadata could not be saved.');
+            }
 
             return $image;
         }
 
-        $image->fill(['user_id' => $user->id, 'mime' => $mime, 'size' => strlen($bytes)])->save();
+        if (! $image->fill(['user_id' => $user->id, 'mime' => $mime, 'size' => strlen($bytes)])->save()) {
+            throw new RuntimeException('The article image metadata could not be saved.');
+        }
 
         return $image;
     }

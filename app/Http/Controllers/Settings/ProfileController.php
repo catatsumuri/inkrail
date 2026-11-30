@@ -12,6 +12,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -110,7 +111,17 @@ class ProfileController extends Controller
         $email = $user->email;
         $userId = $user->getKey();
 
-        if (! $user->delete()) {
+        $deleted = DB::transaction(function () use ($user): bool {
+            if (! $user->delete()) {
+                return false;
+            }
+
+            $user->tokens()->delete();
+
+            return true;
+        });
+
+        if (! $deleted) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('Your account could not be deleted.')]);
 
             return back()->withErrors(['account' => __('Your account could not be deleted.')]);

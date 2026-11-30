@@ -10,6 +10,7 @@ use App\Exceptions\ZennPushException;
 use App\Models\Activity;
 use App\Models\ArticleNamespace;
 use App\Models\User;
+use App\Support\RepositoryImageStore;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Factory;
@@ -533,4 +534,24 @@ test('regular streaming imports report image progress and results', function () 
     expect($content)->toContain('Reading image :current of :total.', '"status":"imported"', '"created":1')->not->toContain('secret-token');
     Storage::disk('public')->assertExists('repository-images/diagram.png');
     Http::assertSentCount(2);
+});
+
+test('regular imports fail when repository images cannot be saved', function () {
+    $owner = User::factory()->withUsername('publisher')->create();
+    fakeZennImport(['images/diagram.png' => UploadedFile::fake()->image('diagram.png')->get()]);
+    $this->mock(RepositoryImageStore::class, function ($mock) {
+        $mock->makePartial()->shouldReceive('put')->once()->andThrow(new RuntimeException('Image storage failed.'));
+    });
+
+    expect(fn () => app(ImportZennArticles::class)($owner))->toThrow(RuntimeException::class, 'Image storage failed.');
+    expect(Activity::inLog('security')->where('event', 'articles.zenn_imported')->exists())->toBeFalse();
+});
+
+test('image imports stop when the repository lock is lost', function () {
+    $store = app(RepositoryImageStore::class);
+    $checkLock = fn () => throw new RuntimeException('Repository lock lost.');
+
+    expect(fn () => $store->importFiles([
+        ['path' => 'images/diagram.png', 'sha' => str_repeat('a', 40), 'content' => null],
+    ], $checkLock))->toThrow(RuntimeException::class, 'Repository lock lost.');
 });

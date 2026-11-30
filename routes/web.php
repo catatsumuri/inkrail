@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\SecurityEventController;
 use App\Http\Controllers\ArticleBackupController;
 use App\Http\Controllers\ArticleController;
+use App\Http\Controllers\ArticleFeedController;
 use App\Http\Controllers\ArticleHistoryController;
 use App\Http\Controllers\ArticleImageController;
 use App\Http\Controllers\DashboardController;
@@ -30,8 +31,12 @@ Route::get('images/{path}', [ArticleImageController::class, 'show'])
     ->where('path', '.+\.(png|jpg|jpeg|gif|webp)')
     ->name('images.show');
 
+Route::get('rss.xml', ArticleFeedController::class)->name('public.articles.feed');
+
 Route::get('p', [PublicArticleController::class, 'index'])
     ->name('public.articles.index');
+
+Route::get('p/{article:slug}.md', [PublicArticleController::class, 'markdown'])->name('public.articles.markdown');
 
 Route::get('p/{article:slug}', [PublicArticleController::class, 'show'])
     ->name('public.articles.show');

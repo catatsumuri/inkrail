@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\ApiTokenController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 /* @chisel-password-confirmation */
@@ -30,6 +31,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
     /* @chisel-password-confirmation */
     if (config('features.password_confirmation', true)) {
         Route::middleware(RequirePassword::using(passwordTimeoutSeconds: 900))->group(function () {
+            Route::get('settings/api-tokens', [ApiTokenController::class, 'index'])->name('api-tokens.index');
+            Route::post('settings/api-tokens', [ApiTokenController::class, 'store'])
+                ->middleware('throttle:api-token-creation')->name('api-tokens.store');
+            Route::delete('settings/api-tokens/{token}', [ApiTokenController::class, 'destroy'])
+                ->middleware('throttle:api-token-revocation')->name('api-tokens.destroy');
+
             Route::get('settings/sessions', [SessionController::class, 'index'])
                 ->name('sessions.index');
 

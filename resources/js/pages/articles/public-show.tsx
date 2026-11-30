@@ -1,3 +1,5 @@
+import { markdown } from '@/actions/App/Http/Controllers/PublicArticleController';
+import { Button } from '@/components/ui/button';
 import ArticleLanguageNotice from '@/components/article-language-notice';
 import { lang } from '@erag/lang-sync-inertia/react';
 import { Link, usePage } from '@inertiajs/react';
@@ -13,6 +15,7 @@ export default function PublicShow({
     article,
     editableArticleId,
     publicIndexEnabled,
+    markdownDownloadEnabled,
     social,
 }: {
     article: Pick<
@@ -27,6 +30,7 @@ export default function PublicShow({
     >;
     editableArticleId: number | null;
     publicIndexEnabled: boolean;
+    markdownDownloadEnabled: boolean;
     social: SocialMetadata;
 }) {
     const { __ } = lang();
@@ -54,9 +58,11 @@ export default function PublicShow({
                                 title={article.title}
                                 src={article.eyecatch_url}
                             />
-                            {article.topics && article.topics.length > 0 && (
-                                <div className="flex flex-wrap gap-2">
-                                    {article.topics.map((topic) => (
+                            {(markdownDownloadEnabled ||
+                                (article.topics &&
+                                    article.topics.length > 0)) && (
+                                <div className="flex flex-wrap items-center gap-2">
+                                    {article.topics?.map((topic) => (
                                         <span
                                             key={topic}
                                             className="rounded-full border bg-background/70 text-xs text-muted-foreground"
@@ -79,6 +85,28 @@ export default function PublicShow({
                                             )}
                                         </span>
                                     ))}
+                                    {markdownDownloadEnabled && (
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            <a
+                                                href={markdown.url(
+                                                    article.slug,
+                                                    {
+                                                        query: {
+                                                            lang:
+                                                                article.resolvedLocale ??
+                                                                locale,
+                                                        },
+                                                    },
+                                                )}
+                                            >
+                                                {__('View source')}
+                                            </a>
+                                        </Button>
+                                    )}
                                 </div>
                             )}
                         </header>

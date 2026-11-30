@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { findHeadingOffset, listFencedBlocks } from './heading-offset.ts';
+import {
+    findHeadingOffset,
+    listDetailsBlocks,
+    listFencedBlocks,
+} from './heading-offset.ts';
 
 await test('finds the offset of a heading at the given level', () => {
     const content = '# Title\n\n## One\ntext\n### Two\n';
@@ -43,4 +47,21 @@ await test('keeps nested shorter fences inside a longer fence and handles unclos
         { start: 0, end: 19 },
     ]);
     assert.deepEqual(listFencedBlocks('```bash\nls\n```\n', 'html-embed'), []);
+});
+
+await test('uses original CRLF positions for headings, embeds and details', () => {
+    const content =
+        'Intro\r\n\r\n:::details Title\r\n## Heading\r\n```html-embed\r\nx\r\n```\r\n:::\r\n';
+
+    assert.equal(findHeadingOffset(content, 'Heading', 2), 27);
+    assert.deepEqual(listDetailsBlocks(content), [{ start: 9, end: 65 }]);
+    assert.deepEqual(listFencedBlocks(content, 'html-embed'), [
+        { start: 39, end: 62 },
+    ]);
+});
+
+await test('ends fenced ranges at the source end when the closing line has no newline', () => {
+    assert.deepEqual(listFencedBlocks('```html-embed\nx\n```', 'html-embed'), [
+        { start: 0, end: 19 },
+    ]);
 });
