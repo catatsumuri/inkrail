@@ -12,7 +12,8 @@ export function listHeadings(content: string): SourceHeading[] {
     let offset = 0;
     let activeFence: string | null = null;
 
-    for (const line of content.replace(/\r\n/g, '\n').split('\n')) {
+    for (const sourceLine of content.split(/(?<=\n)/)) {
+        const line = sourceLine.replace(/\r?\n$/, '');
         const trimmed = line.trimStart();
         const fence = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
 
@@ -38,7 +39,7 @@ export function listHeadings(content: string): SourceHeading[] {
             }
         }
 
-        offset += line.length + 1;
+        offset += sourceLine.length;
     }
 
     return headings;
@@ -143,12 +144,12 @@ export function listFencedBlocks(
     language: string,
 ): FencedBlock[] {
     const blocks: FencedBlock[] = [];
-    const text = content.replace(/\r\n/g, '\n');
     let offset = 0;
     let activeFence: string | null = null;
     let current: FencedBlock | null = null;
 
-    for (const line of text.split('\n')) {
+    for (const sourceLine of content.split(/(?<=\n)/)) {
+        const line = sourceLine.replace(/\r?\n$/, '');
         const trimmed = line.trimStart();
         const fence = /^(`{3,}|~{3,})/.exec(trimmed)?.[1];
 
@@ -159,7 +160,7 @@ export function listFencedBlocks(
 
                 current =
                     info === language
-                        ? { start: offset, end: text.length }
+                        ? { start: offset, end: content.length }
                         : null;
             } else if (
                 fence[0] === activeFence[0] &&
@@ -169,14 +170,14 @@ export function listFencedBlocks(
                 activeFence = null;
 
                 if (current) {
-                    current.end = offset + line.length + 1;
+                    current.end = offset + sourceLine.length;
                     blocks.push(current);
                     current = null;
                 }
             }
         }
 
-        offset += line.length + 1;
+        offset += sourceLine.length;
     }
 
     if (current) {
