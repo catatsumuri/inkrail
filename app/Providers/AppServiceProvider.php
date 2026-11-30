@@ -51,6 +51,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        config(['sanctum.guard' => []]);
+        RateLimiter::for('article-api-read', fn (Request $request) => Limit::perMinute(120)->by((string) $request->user()->getAuthIdentifier()));
+        RateLimiter::for('article-api-write', fn (Request $request) => Limit::perMinute(30)->by((string) $request->user()->getAuthIdentifier()));
         $this->configureFailedJobAlerts();
         $this->configureSecurityEventLogging();
         $this->configureSecurityEventAccess();

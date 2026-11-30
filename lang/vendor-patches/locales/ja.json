@@ -382,5 +382,6 @@
     "Expired": "期限切れ",
     "Last used": "最終使用日時",
     "Never used": "未使用",
-    "No expiration": "有効期限なし"
+    "No expiration": "有効期限なし",
+    "Use these tokens to manage your articles through the article API.": "このトークンを使って記事APIから記事を操作できます。"
 }
