@@ -16,6 +16,7 @@ class GeneralNotification extends Notification
         public string $body,
         public ?string $actionUrl = null,
         public array $channels = ['database'],
+        public ?string $mailBody = null,
     ) {}
 
     /**
@@ -46,7 +47,7 @@ class GeneralNotification extends Notification
     {
         $message = (new MailMessage)->subject($this->title);
 
-        foreach (explode("\n\n", $this->body) as $paragraph) {
+        foreach (explode("\n\n", $this->mailBody ?? $this->body) as $paragraph) {
             $message->line($paragraph);
         }
 

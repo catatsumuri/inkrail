@@ -1,17 +1,96 @@
 <?php
 
 use App\Models\User;
+use App\Notifications\GeneralNotification;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Sanctum\PersonalAccessToken;
 use Spatie\Activitylog\Models\Activity;
+use Tests\Concerns\SecurityEventNotificationHelpers;
 
 uses(LazilyRefreshDatabase::class);
+uses(SecurityEventNotificationHelpers::class);
 
 beforeEach(function () {
     $this->withSession(['auth.password_confirmed_at' => now()->timestamp]);
+});
+
+test('token issuance notifies only its owner with safe context and the applicable channels', function (?string $email, string $permission, array $channels, string $abilities) {
+    $this->travelTo('2026-11-30 09:00:00 UTC');
+    $user = User::factory()->create(['email' => $email]);
+    $other = User::factory()->create();
+    Notification::fake();
+    $name = '<script>alert("x")</script> [click](https://evil.example)';
+
+    $response = $this->actingAs($user)->postJson(route('api-tokens.store'), [
+        'name' => $name, 'permission' => $permission, 'days' => 30,
+    ])->assertCreated();
+
+    $token = $user->tokens()->sole();
+    Notification::assertCount(1);
+    Notification::assertNotSentTo($other, GeneralNotification::class);
+    Notification::assertSentTo($user, GeneralNotification::class, function (GeneralNotification $notification, array $actualChannels) use ($user, $name, $channels, $abilities, $response, $token): bool {
+        expect($actualChannels)->toBe($channels);
+        expect($notification->title)->toBe(__('An API token was created for your account'));
+        expect($notification->body)->toContain($name, $abilities, '2026-12-30T09:00:00+00:00', __('If you do not recognize this token, review your API tokens and revoke it immediately.'));
+        expect($notification->actionUrl)->toBe(route('api-tokens.index', absolute: false));
+        $mail = (string) $notification->toMail($user)->render();
+        expect($mail)->toContain('&lt;script&gt;', url(route('api-tokens.index', absolute: false)))
+            ->not->toContain('<script>', 'href="https://evil.example"');
+        expect(json_encode($notification->toDatabase($user)).$mail)->not->toContain($response->json('token'), $token->token);
+
+        return true;
+    });
+})->with([
+    'email and write access' => ['owner@example.com', 'write', ['database', 'mail'], 'articles:read, articles:write'],
+    'no email and read access' => [null, 'read', ['database'], 'articles:read'],
+]);
+
+test('token issuance stores an in-app notification for an account without email', function () {
+    $user = User::factory()->create(['email' => null]);
+
+    $response = $this->actingAs($user)->postJson(route('api-tokens.store'), [
+        'name' => 'My client', 'permission' => 'read', 'days' => 90,
+    ])->assertCreated();
+
+    $notification = $user->notifications()->sole();
+    expect($notification->data['body'])->toContain('My client', 'articles:read');
+    expect($notification->data['action_url'])->toBe(route('api-tokens.index', absolute: false));
+    expect(json_encode($notification->data))->not->toContain($response->json('token'), $user->tokens()->sole()->token);
+});
+
+test('notification delivery failure preserves successful token issuance and its one-time response', function () {
+    $user = User::factory()->create();
+    $attempts = $this->failNotificationDelivery();
+
+    $response = $this->actingAs($user)->postJson(route('api-tokens.store'), [
+        'name' => 'My client', 'permission' => 'write', 'days' => 90,
+    ])->assertCreated()->assertJsonStructure(['token']);
+
+    $this->assertDeliveryFailedWithoutAffectingOperation($attempts);
+    expect(PersonalAccessToken::findToken($response->json('token'))->id)->toBe($user->tokens()->sole()->id);
+    expect(Activity::where('event', 'api_token.created')->count())->toBe(1);
+    expect($response->headers->get('Cache-Control'))->toContain('no-store');
+});
+
+test('cancelled token persistence sends no notification or success audit', function () {
+    $user = User::factory()->create();
+    Notification::fake();
+    Event::listen('eloquent.creating: '.PersonalAccessToken::class, fn () => false);
+
+    try {
+        $this->actingAs($user)->postJson(route('api-tokens.store'), [
+            'name' => 'Client', 'permission' => 'read', 'days' => 90,
+        ])->assertServerError();
+
+        expect($user->tokens()->count())->toBe(0);
+        expect(Activity::where('event', 'api_token.created')->count())->toBe(0);
+        Notification::assertNothingSent();
+    } finally {
+        Event::forget('eloquent.creating: '.PersonalAccessToken::class);
+    }
 });
 
 test('only token metadata belonging to the current user is listed', function () {
@@ -59,11 +138,13 @@ test('a token is issued with the selected permissions and expiration and audited
 ]);
 
 test('invalid token input never creates a token or success audit', function (array $input, array $errors) {
+    Notification::fake();
     $user = User::factory()->create();
     $this->actingAs($user)->postJson(route('api-tokens.store'), $input)
         ->assertUnprocessable()->assertJsonValidationErrors($errors);
     expect($user->tokens()->count())->toBe(0)
         ->and(Activity::where('event', 'api_token.created')->count())->toBe(0);
+    Notification::assertNothingSent();
 })->with([
     [[], ['name', 'permission', 'days']],
     [['name' => str_repeat('a', 101), 'permission' => 'read', 'days' => 90], ['name']],
@@ -111,11 +192,13 @@ test('all token management operations require recent confirmation', function () 
 });
 
 test('restricted accounts cannot manage tokens', function (string $flag) {
+    Notification::fake();
     $user = User::factory()->create([$flag => true]);
     $token = $user->createToken('Existing client');
     $this->actingAs($user)->get(route('api-tokens.index'))->assertForbidden();
     $this->postJson(route('api-tokens.store'))->assertForbidden();
     $this->deleteJson(route('api-tokens.destroy', $token->accessToken->id))->assertForbidden();
+    Notification::assertNothingSent();
 })->with(['is_sandbox', 'is_showcase_owner']);
 
 test('unverified email accounts cannot manage tokens', function () {
@@ -184,6 +267,7 @@ test('failed account deletion preserves the user and their tokens', function () 
 });
 
 test('failed token persistence does not record a successful creation', function () {
+    Notification::fake();
     $user = User::factory()->create();
     Event::listen('eloquent.creating: '.PersonalAccessToken::class, function () {
         throw new RuntimeException('Token storage unavailable');
@@ -194,6 +278,7 @@ test('failed token persistence does not record a successful creation', function 
         ])->assertServerError();
         expect($user->tokens()->count())->toBe(0)
             ->and(Activity::where('event', 'api_token.created')->count())->toBe(0);
+        Notification::assertNothingSent();
     } finally {
         Event::forget('eloquent.creating: '.PersonalAccessToken::class);
     }

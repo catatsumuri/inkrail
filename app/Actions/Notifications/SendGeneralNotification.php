@@ -20,6 +20,7 @@ class SendGeneralNotification
      *                          delivery failure. Use this for channels (like mail) that can fail or
      *                          block mid-request; the default stays synchronous for callers that
      *                          need the notification to exist immediately after this call returns.
+     * @param  string|null  $mailBody  Optional Markdown-safe body for mail, keeping the in-app body as plain text.
      */
     public function handle(
         User $user,
@@ -28,6 +29,7 @@ class SendGeneralNotification
         ?string $actionUrl = null,
         array $channels = ['database'],
         bool $deferred = false,
+        ?string $mailBody = null,
     ): void {
         if (! $this->isValidActionUrl($actionUrl)) {
             throw new InvalidArgumentException(
@@ -37,7 +39,7 @@ class SendGeneralNotification
 
         $channels = $this->deliverableChannels($user, $channels);
 
-        $send = fn () => $user->notify(new GeneralNotification($title, $body, $actionUrl, $channels));
+        $send = fn () => $user->notify(new GeneralNotification($title, $body, $actionUrl, $channels, $mailBody));
 
         $deferred ? $this->deliver($send) : $send();
     }
