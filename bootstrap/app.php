@@ -15,10 +15,12 @@ use LaravelLang\Routes\Middlewares\LocalizationBySession;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->trimStrings(except: [fn (Request $request): bool => $request->is('api/v1/*')]);
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         // Accounts without an email address have nothing to verify.

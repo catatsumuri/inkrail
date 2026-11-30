@@ -3,10 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DeleteSandboxDocumentWithSource;
+use App\Actions\SaveArticle;
+use App\Actions\ValidateArticle;
 use App\Models\Article;
 use App\Models\ArticleNamespace;
-use App\Support\ArticleEyecatch;
-use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -53,24 +53,11 @@ class ArticleController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $attributes = $this->validated($request);
-        $article = DB::transaction(function () use ($request, $attributes): Article {
-            $translations = $attributes['translations'] ?? null;
-            unset($attributes['translations']);
-            if ($request->input('namespace') === 'sandbox') {
-                $article = new Article($attributes);
-                $article->user_id = $request->user()->id;
-                $article->namespace()->associate(ArticleNamespace::where('slug', 'sandbox')->firstOrFail());
-                $article->save();
-            } else {
-                $article = $request->user()->articles()->create($attributes);
-            }
-            if ($translations !== null) {
-                $article->replaceTranslations($translations);
-            }
-
-            return $article;
-        });
+        $attributes = app(ValidateArticle::class)($request);
+        if ($request->input('namespace') === 'sandbox') {
+            $attributes['namespace_id'] = ArticleNamespace::where('slug', 'sandbox')->firstOrFail()->id;
+        }
+        $article = app(SaveArticle::class)->create($request->user(), $attributes);
 
         return to_route($request->boolean('continue_editing') ? 'articles.edit' : 'articles.show', $article);
     }
@@ -102,21 +89,13 @@ class ArticleController extends Controller
     public function update(Request $request, Article $article): RedirectResponse
     {
         Gate::authorize('update', $article);
-        $attributes = $this->validated($request, $article);
+        $attributes = app(ValidateArticle::class)($request, $article);
         DB::transaction(function () use ($article, $attributes, $request): void {
             $locked = Article::whereKey($article->id)->lockForUpdate()->firstOrFail();
             if ($request->integer('edit_version') !== $locked->edit_version) {
                 throw ValidationException::withMessages(['edit_version' => __('This article has changed. Reload before continuing.')]);
             }
-            $translations = $attributes['translations'] ?? null;
-            unset($attributes['translations']);
-            $locked->update($attributes);
-            if ($locked->wasChanged(['slug', 'is_published', 'published_at', 'zenn_frontmatter'])) {
-                $locked->increment('edit_version');
-            }
-            if ($translations !== null) {
-                $locked->replaceTranslations($translations);
-            }
+            app(SaveArticle::class)->update($locked, $attributes);
         });
 
         if (! $request->boolean('continue_editing')) {
@@ -147,93 +126,6 @@ class ArticleController extends Controller
         }
 
         return to_route('articles.index', $isSandbox ? ['namespace' => 'sandbox'] : []);
-    }
-
-    /** @return array<string, mixed> */
-    private function validated(Request $request, ?Article $article = null): array
-    {
-        if ($article?->isSandbox() || ($article === null && $request->input('namespace') === 'sandbox')) {
-            $input = $request->validate([
-                'edit_version' => [$article === null ? 'sometimes' : 'required', 'integer', 'min:0'],
-                'title' => ['required', 'string', 'max:255'],
-                'content' => ['nullable', 'string'],
-                'translations' => ['prohibited'],
-                'is_published' => ['sometimes', Rule::in([false, 0, '0'])],
-                'published_at' => ['prohibited'],
-                'namespace_id' => ['prohibited'],
-                'namespace' => $article === null ? ['required', 'in:sandbox'] : ['prohibited'],
-                'eyecatch' => ['prohibited'],
-            ]);
-
-            return ['is_published' => false, 'published_at' => null, 'translations' => ['ja' => ['title' => $input['title'], 'content' => $input['content'] ?? '']]];
-        }
-        $validated = $request->validate([
-            'edit_version' => [$article === null ? 'sometimes' : 'required', 'integer', 'min:0'],
-            'title' => ['required_without:translations', 'string', 'max:255'],
-            'translations' => ['sometimes', 'required', 'array:'.implode(',', config('articles.locales'))],
-            'translations.*' => ['array:title,content'],
-            'translations.*.title' => ['nullable', 'string', 'max:255'],
-            'translations.*.content' => ['nullable', 'string'],
-            'content' => ['nullable', 'string'],
-            'slug' => ['nullable', 'string', 'max:255', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', Rule::unique(Article::class, 'slug')->ignore($article)],
-            'topics' => ['sometimes', 'array', 'list', 'max:5'],
-            'eyecatch' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:'.ArticleEyecatch::PATTERN],
-            'topics.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
-            'published_at' => ['sometimes', 'nullable', 'date_format:Y-m-d\TH:i'],
-            'is_published' => ['sometimes', 'boolean', ...($request->user()->is_sandbox ? [Rule::in([false, 0, '0'])] : [])],
-        ]);
-
-        $attributes = [
-            'is_published' => $request->has('is_published') ? $request->boolean('is_published') : ($article->is_published ?? false),
-        ];
-
-        if (array_key_exists('published_at', $validated)) {
-            $attributes['published_at'] = ! $attributes['is_published'] ? null : (
-                $validated['published_at'] !== null
-                    ? CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $validated['published_at'], 'Asia/Tokyo')->utc()
-                    : ($article?->published_at !== null && ! $article->published_at->isFuture() ? $article->published_at : now())
-            );
-        }
-
-        if (array_key_exists('translations', $validated)) {
-            $translations = [];
-            foreach ($validated['translations'] as $locale => $translation) {
-                $title = trim($translation['title'] ?? '');
-                $content = $translation['content'] ?? '';
-                if ($title === '' && trim($content) === '') {
-                    if ($article?->translations->contains('locale', $locale)) {
-                        throw ValidationException::withMessages(["translations.$locale.title" => __('validation.required', ['attribute' => __('Title')])]);
-                    }
-
-                    continue;
-                }
-                if ($title === '') {
-                    throw ValidationException::withMessages(["translations.$locale.title" => __('validation.required', ['attribute' => __('Title')])]);
-                }
-                $translations[$locale] = ['title' => $title, 'content' => $content];
-            }
-            if ($translations === []) {
-                throw ValidationException::withMessages(['translations' => __('validation.required', ['attribute' => 'translations'])]);
-            }
-            $attributes['translations'] = $translations;
-        } else {
-            $attributes['title'] = $validated['title'];
-            $attributes['content'] = $validated['content'] ?? '';
-        }
-
-        if (array_key_exists('topics', $validated)) {
-            $attributes['topics'] = $validated['topics'];
-        }
-
-        if (array_key_exists('eyecatch', $validated)) {
-            $attributes['eyecatch'] = $validated['eyecatch'];
-        }
-
-        if (isset($validated['slug'])) {
-            $attributes['slug'] = $validated['slug'];
-        }
-
-        return $attributes;
     }
 
     private function safeReturnPath(string $path): ?string

@@ -310,7 +310,7 @@ export default function ApiTokens({ tokens }: { tokens: Token[] }) {
                 />
                 <p className="rounded-lg border bg-muted/40 p-4 text-sm">
                     {__(
-                        'The article API is coming soon. These tokens cannot access any features yet.',
+                        'Use these tokens to manage your articles through the article API.',
                     )}
                 </p>
                 <Dialog

@@ -383,5 +383,6 @@
     "Expired": "Expired",
     "Last used": "Last used",
     "Never used": "Never used",
-    "No expiration": "No expiration"
+    "No expiration": "No expiration",
+    "Use these tokens to manage your articles through the article API.": "Use these tokens to manage your articles through the article API."
 }
