@@ -152,3 +152,17 @@ test('repository image imports preserve uploaded images and their immutable publ
     expect($response->headers->get('Cache-Control'))->toContain('immutable');
     Http::assertSentCount(2);
 });
+
+test('GitHub JPEG imports remove EXIF and compare the sanitized content on repeat sync', function () {
+    Storage::fake('public');
+    $owner = User::factory()->withUsername('publisher')->create();
+    $jpeg = UploadedFile::fake()->image('photo.jpg', 40, 20)->get();
+    $payload = "Exif\0\0II".pack('vVvV', 42, 8, 0, 0);
+    $remote = substr($jpeg, 0, 2)."\xff\xe1".pack('n', strlen($payload) + 2).$payload.substr($jpeg, 2);
+    fakeSandboxImageRepository(['images/photo.jpg' => $remote]);
+
+    expect(app(ImportSandboxDocuments::class)($owner)['created'])->toBe(1);
+    expect(Storage::disk('public')->get('repository-images/photo.jpg'))->toBe($jpeg);
+    expect(app(ImportSandboxDocuments::class)($owner)['unchanged'])->toBe(1);
+    Http::assertSentCount(4);
+});

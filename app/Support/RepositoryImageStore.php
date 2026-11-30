@@ -11,6 +11,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class RepositoryImageStore
 {
+    public function __construct(private JpegSanitizer $jpegs) {}
+
     public const DIRECTORY = 'repository-images';
 
     public const MAX_BYTES = 3_000_000;
@@ -60,6 +62,14 @@ class RepositoryImageStore
         $info = @getimagesizefromstring($bytes);
         if ($info === false || $info['mime'] !== self::MIME_TYPES[pathinfo($path, PATHINFO_EXTENSION)]) {
             throw new InvalidArgumentException('Invalid repository image content.');
+        }
+
+        if ($info['mime'] === 'image/jpeg') {
+            $bytes = $this->jpegs->sanitize($bytes);
+        }
+
+        if (strlen($bytes) > self::MAX_BYTES) {
+            throw new InvalidArgumentException('The sanitized repository image exceeds the size limit.');
         }
 
         $disk = Storage::disk(ArticleImage::disk());

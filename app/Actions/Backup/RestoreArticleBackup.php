@@ -5,11 +5,13 @@ namespace App\Actions\Backup;
 use App\Actions\Zenn\WithZennSyncLock;
 use App\Models\ArticleImage;
 use App\Models\User;
+use App\Support\JpegSanitizer;
 use App\Support\RepositoryImageStore;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 use ZipArchive;
@@ -23,7 +25,7 @@ use ZipArchive;
  */
 class RestoreArticleBackup
 {
-    public function __construct(private WithZennSyncLock $withSyncLock) {}
+    public function __construct(private WithZennSyncLock $withSyncLock, private JpegSanitizer $jpegs) {}
 
     /**
      * @return array{articles: int, created: int, updated: int, namespaces: int, images: int, skipped_github_sources: int}
@@ -290,6 +292,7 @@ class RestoreArticleBackup
                 throw new RuntimeException("The backup archive is missing the repository image file {$path}, or it is too large.");
             }
             $bytes = $zip->getFromName(CreateArticleBackup::REPOSITORY_FILES_DIRECTORY.$path);
+            $this->assertImageSafe((string) $bytes, $path);
             $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'][pathinfo($path, PATHINFO_EXTENSION)];
             $info = is_string($bytes) ? @getimagesizefromstring($bytes) : false;
             if ($info === false || $info['mime'] !== $mime || ! hash_equals($image['sha256'], hash('sha256', $bytes)) || strlen($bytes) !== ($image['size'] ?? null)) {
@@ -459,11 +462,14 @@ class RestoreArticleBackup
                 throw new RuntimeException("The backup archive is missing the image file {$imagePath}.");
             }
 
-            $hash = hash_init('sha256');
-            hash_update_stream($hash, $stream);
+            $bytes = stream_get_contents($stream);
             fclose($stream);
+            if ($bytes === false) {
+                throw new RuntimeException("The image file {$imagePath} could not be read.");
+            }
+            $this->assertImageSafe($bytes, $imagePath);
 
-            if (! hash_equals($matches[1], hash_final($hash))) {
+            if (! hash_equals($matches[1], hash('sha256', $bytes))) {
                 throw new RuntimeException("The image file {$imagePath} in the backup archive is damaged.");
             }
         }
@@ -514,6 +520,19 @@ class RestoreArticleBackup
     {
         foreach ($paths as $path) {
             Storage::disk(ArticleImage::disk())->delete($path);
+        }
+    }
+
+    private function assertImageSafe(string $bytes, string $path): void
+    {
+        $info = @getimagesizefromstring($bytes);
+        if (($info['mime'] ?? null) !== 'image/jpeg' && ! str_starts_with($bytes, "\xff\xd8")) {
+            return;
+        }
+        try {
+            $this->jpegs->assertSafe($bytes);
+        } catch (InvalidArgumentException $exception) {
+            throw new RuntimeException("JPEG {$path} contains EXIF or cannot be safely verified; nothing was restored.", previous: $exception);
         }
     }
 }
