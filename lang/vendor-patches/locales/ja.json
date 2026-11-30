@@ -383,5 +383,7 @@
     "Last used": "最終使用日時",
     "Never used": "未使用",
     "No expiration": "有効期限なし",
-    "Use these tokens to manage your articles through the article API.": "このトークンを使って記事APIから記事を操作できます。"
+    "Use these tokens to manage your articles through the article API.": "このトークンを使って記事APIから記事を操作できます。",
+    "Import Japanese articles from articles/ and public images from images/. Published articles will also be public in InkRail.": "articles/ 内の日本語の記事と、images/ 内の公開画像を取り込みます。公開済みの記事はInkRailでも公開されます。",
+    "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "公開済みの記事と取り込んだ画像はInkRailでも公開されます。この操作でGitHubへの書き込みは行いません。"
 }
