@@ -385,5 +385,8 @@
     "No expiration": "有効期限なし",
     "Use these tokens to manage your articles through the article API.": "このトークンを使って記事APIから記事を操作できます。",
     "Import Japanese articles from articles/ and public images from images/. Published articles will also be public in InkRail.": "articles/ 内の日本語の記事と、images/ 内の公開画像を取り込みます。公開済みの記事はInkRailでも公開されます。",
-    "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "公開済みの記事と取り込んだ画像はInkRailでも公開されます。この操作でGitHubへの書き込みは行いません。"
+    "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "公開済みの記事と取り込んだ画像はInkRailでも公開されます。この操作でGitHubへの書き込みは行いません。",
+    "An API token was created for your account": "アカウントのAPIトークンが作成されました",
+    "An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.": "アカウントに「:name」というAPIトークンが作成されました。権限: :abilities。有効期限: :expiration。",
+    "If you do not recognize this token, review your API tokens and revoke it immediately.": "このトークンに心当たりがない場合は、APIトークンの設定を確認し、すぐに失効させてください。"
 }

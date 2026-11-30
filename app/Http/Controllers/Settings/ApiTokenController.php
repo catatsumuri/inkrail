@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Settings;
 
 use App\Actions\LogSecurityEvent;
+use App\Actions\Notifications\SendGeneralNotification;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class ApiTokenController extends Controller
         ]);
     }
 
-    public function store(Request $request, LogSecurityEvent $audit): JsonResponse
+    public function store(Request $request, LogSecurityEvent $audit, SendGeneralNotification $sendGeneralNotification): JsonResponse
     {
         $this->authorizeUser($request);
         $data = $request->validate([
@@ -39,10 +40,27 @@ class ApiTokenController extends Controller
         ]);
         $abilities = $data['permission'] === 'write' ? ['articles:read', 'articles:write'] : ['articles:read'];
         $token = $request->user()->createToken($data['name'], $abilities, now()->addDays((int) $data['days']));
+        abort_unless($token->accessToken->exists, 500);
         $audit('api_token.created', $token->accessToken, [
             'abilities' => $abilities,
             'expires_at' => $token->accessToken->expires_at->toIso8601String(),
         ], causer: $request->user());
+
+        $message = fn (string $name): string => __('An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.', [
+            'name' => $name,
+            'abilities' => implode(', ', $abilities),
+            'expiration' => $token->accessToken->expires_at->toIso8601String(),
+        ])."\n\n".__('If you do not recognize this token, review your API tokens and revoke it immediately.');
+        $name = (string) preg_replace('/\s+/u', ' ', $data['name']);
+        $sendGeneralNotification->handle(
+            $request->user(),
+            __('An API token was created for your account'),
+            $message($name),
+            route('api-tokens.index', absolute: false),
+            channels: ['database', 'mail'],
+            deferred: true,
+            mailBody: $message(addcslashes($name, '\\`*_{}[]()#+-.!|~')),
+        );
 
         return response()->json(['token' => $token->plainTextToken], 201)->header('Cache-Control', 'no-store');
     }

@@ -386,5 +386,8 @@
     "No expiration": "No expiration",
     "Use these tokens to manage your articles through the article API.": "Use these tokens to manage your articles through the article API.",
     "Import Japanese articles from articles/ and public images from images/. Published articles will also be public in InkRail.": "Import Japanese articles from articles/ and public images from images/. Published articles will also be public in InkRail.",
-    "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "Published articles and imported images are public in InkRail. This operation does not write to GitHub."
+    "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "Published articles and imported images are public in InkRail. This operation does not write to GitHub.",
+    "An API token was created for your account": "An API token was created for your account",
+    "An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.": "An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.",
+    "If you do not recognize this token, review your API tokens and revoke it immediately.": "If you do not recognize this token, review your API tokens and revoke it immediately."
 }
