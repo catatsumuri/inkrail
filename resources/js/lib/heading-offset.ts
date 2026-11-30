@@ -71,6 +71,69 @@ export function findHeadingOffset(
 export type FencedBlock = { start: number; end: number };
 
 /**
+ * Lists Zenn details ranges in source order, keeping nested directives and
+ * literal examples inside fenced code separate. Offsets refer to the original
+ * source, including CRLF line endings.
+ */
+export function listDetailsBlocks(content: string): FencedBlock[] {
+    const blocks: FencedBlock[] = [];
+    const stack: { length: number; block: FencedBlock | null }[] = [];
+    let fence: string | null = null;
+    let offset = 0;
+
+    for (const line of content.split(/(?<=\n)/)) {
+        const text = line.replace(/\r?\n$/, '');
+        const code = /^ {0,3}(`{3,}|~{3,})(.*)$/.exec(text);
+
+        if (fence !== null) {
+            if (
+                code &&
+                code[1][0] === fence[0] &&
+                code[1].length >= fence.length &&
+                code[2].trim() === ''
+            ) {
+                fence = null;
+            }
+        } else if (code) {
+            fence = code[1];
+        } else {
+            const opening = /^ {0,3}(:{3,})([a-zA-Z][\w-]*)(?=[\s[{]|$)/.exec(
+                text,
+            );
+            const closing = /^ {0,3}(:{3,})\s*$/.exec(text);
+
+            if (opening) {
+                const block =
+                    opening[2] === 'details'
+                        ? { start: offset, end: content.length }
+                        : null;
+
+                if (block) {
+                    blocks.push(block);
+                }
+
+                stack.push({ length: opening[1].length, block });
+            } else if (closing) {
+                while (
+                    stack.length > 0 &&
+                    stack[stack.length - 1].length <= closing[1].length
+                ) {
+                    const directive = stack.pop()!;
+
+                    if (directive.block) {
+                        directive.block.end = offset + text.length;
+                    }
+                }
+            }
+        }
+
+        offset += line.length;
+    }
+
+    return blocks;
+}
+
+/**
  * Lists fenced code blocks whose info string starts with the given language,
  * as character offsets: `start` is the opening fence line, `end` is just past
  * the closing fence line (or the end of content when it is never closed).

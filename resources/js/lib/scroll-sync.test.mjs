@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { listHeadings } from './heading-offset.ts';
+import { listDetailsBlocks, listHeadings } from './heading-offset.ts';
 import { buildAnchors, mapScroll } from './scroll-sync.ts';
 
 await test('interpolates between anchors and clamps at the ends', () => {
@@ -39,5 +39,48 @@ await test('lists headings outside fenced code in order', () => {
             [1, 'A'],
             [3, 'B'],
         ],
+    );
+});
+
+await test('keeps scrolling within collapsed content at the summary', () => {
+    const anchors = buildAnchors(
+        [
+            { from: 100, to: 200 },
+            { from: 300, to: 200 },
+            { from: 400, to: 350 },
+        ],
+        500,
+        500,
+    );
+
+    assert.equal(mapScroll(anchors, 150), 200);
+    assert.equal(mapScroll(anchors, 275), 200);
+    assert.equal(mapScroll(anchors, 350), 275);
+});
+
+await test('finds nested details ranges without treating code examples as directives', () => {
+    const text =
+        '::::details Outer\n:::message\ntext\n:::\n:::details[Inner]\n```\n:::details Example\n:::\n```\n:::\n::::\nAfter';
+    const blocks = listDetailsBlocks(text);
+
+    assert.equal(blocks.length, 2);
+    assert.equal(
+        text.slice(blocks[0].start, blocks[0].end),
+        text.slice(0, text.indexOf('\nAfter')),
+    );
+    assert.equal(
+        text.slice(blocks[1].start, blocks[1].end),
+        ':::details[Inner]\n```\n:::details Example\n:::\n```\n:::',
+    );
+});
+
+await test('preserves CRLF offsets and extends unclosed details to the end', () => {
+    assert.deepEqual(
+        listDetailsBlocks('Intro\r\n\r\n:::details Title\r\nBody'),
+        [{ start: 9, end: 31 }],
+    );
+    assert.deepEqual(
+        listDetailsBlocks('    :::details Indented code\n    :::'),
+        [],
     );
 });

@@ -26,7 +26,11 @@ import PillToggle from '@/components/pill-toggle';
 import PlainEditor from '@/components/plain-editor';
 import { Button } from '@/components/ui/button';
 import { useEditorMode } from '@/hooks/use-editor-mode';
-import { listFencedBlocks, listHeadings } from '@/lib/heading-offset';
+import {
+    listDetailsBlocks,
+    listFencedBlocks,
+    listHeadings,
+} from '@/lib/heading-offset';
 import { buildAnchors, mapScroll, type ScrollAnchor } from '@/lib/scroll-sync';
 import { cn } from '@/lib/utils';
 
@@ -178,7 +182,12 @@ export default function MarkdownEditor({
         const maxFrom = scroller.scrollHeight - scroller.clientHeight;
         const maxTo = pane.scrollHeight - pane.clientHeight;
         const value = handle.getValue();
-        const key = `${editorMode}:${value.length}:${handle.layoutKey()}:${pane.scrollHeight}`;
+        const details = Array.from(
+            pane.querySelectorAll<HTMLDetailsElement>('details'),
+        ).filter((element) =>
+            element.querySelector(':scope > .details-content'),
+        );
+        const key = `${editorMode}:${value}:${handle.layoutKey()}:${maxFrom}:${maxTo}:${details.map((element) => Number(element.open)).join('')}`;
 
         if (anchorCache.current?.key === key) {
             return anchorCache.current.anchors;
@@ -190,51 +199,83 @@ export default function MarkdownEditor({
         const rendered = pane.querySelectorAll('.ink-heading');
         const embeds = listFencedBlocks(value, 'html-embed');
         const renderedEmbeds = pane.querySelectorAll('.ink-html-embed');
-        const useHeadings =
-            source.length > 0 && source.length === rendered.length;
-        const useEmbeds =
-            embeds.length > 0 && embeds.length === renderedEmbeds.length;
-        let headings: ScrollAnchor[] = [];
+        const sourceDetails = listDetailsBlocks(value);
+        const points: {
+            offset: number;
+            element: Element;
+            edge: 'top' | 'bottom';
+        }[] = [];
 
-        if (useHeadings || useEmbeds) {
-            const paneTop = pane.getBoundingClientRect().top;
-            const offsets = [
-                ...(useHeadings ? source.map((heading) => heading.offset) : []),
-                ...(useEmbeds
-                    ? embeds.flatMap((embed) => [embed.start, embed.end])
-                    : []),
-            ];
-            const tops = handle.tops(offsets);
-            let next = 0;
-            const renderedTop = (element: Element, edge: 'top' | 'bottom') =>
-                pane.scrollTop +
-                element.getBoundingClientRect()[edge] -
-                paneTop;
+        if (source.length === rendered.length) {
+            source.forEach((heading, index) => {
+                points.push({
+                    offset: heading.offset,
+                    element: rendered[index],
+                    edge: 'top',
+                });
+            });
+        }
 
-            if (useHeadings) {
-                headings = source.map((_, index) => ({
-                    from: tops[next++],
-                    to: renderedTop(rendered[index], 'top'),
-                }));
-            }
+        if (embeds.length === renderedEmbeds.length) {
+            embeds.forEach((embed, index) => {
+                points.push(
+                    {
+                        offset: embed.start,
+                        element: renderedEmbeds[index],
+                        edge: 'top',
+                    },
+                    {
+                        offset: embed.end,
+                        element: renderedEmbeds[index],
+                        edge: 'bottom',
+                    },
+                );
+            });
+        }
 
-            if (useEmbeds) {
-                for (const index of embeds.keys()) {
-                    headings.push(
-                        {
-                            from: tops[next++],
-                            to: renderedTop(renderedEmbeds[index], 'top'),
-                        },
-                        {
-                            from: tops[next++],
-                            to: renderedTop(renderedEmbeds[index], 'bottom'),
-                        },
-                    );
+        if (sourceDetails.length === details.length) {
+            sourceDetails.forEach((block, index) => {
+                points.push(
+                    {
+                        offset: block.start,
+                        element: details[index],
+                        edge: 'top',
+                    },
+                    {
+                        offset: block.end,
+                        element: details[index],
+                        edge: 'bottom',
+                    },
+                );
+            });
+        }
+
+        points.sort((left, right) => left.offset - right.offset);
+        const tops = handle.tops(points.map((point) => point.offset));
+        const paneTop = pane.getBoundingClientRect().top;
+        const headings = points.map((point, index) => {
+            let collapsed: HTMLDetailsElement | null = null;
+            let ancestor: Element | null = point.element;
+
+            while (ancestor && ancestor !== pane) {
+                if (ancestor instanceof HTMLDetailsElement && !ancestor.open) {
+                    collapsed = ancestor;
                 }
 
-                headings.sort((left, right) => left.from - right.from);
+                ancestor = ancestor.parentElement;
             }
-        }
+
+            const target = collapsed ?? point.element;
+            const edge = collapsed ? 'top' : point.edge;
+
+            return {
+                from: tops[index],
+                to:
+                    pane.scrollTop +
+                    target.getBoundingClientRect()[edge] -
+                    paneTop,
+            };
+        });
 
         const anchors = buildAnchors(headings, maxFrom, maxTo);
         anchorCache.current = { key, anchors };
@@ -266,6 +307,18 @@ export default function MarkdownEditor({
                       (scroller.scrollHeight - scroller.clientHeight)) *
                   (pane.scrollHeight - pane.clientHeight);
     }
+
+    useEffect(() => {
+        const pane = previewRef.current;
+        const onToggle = () => {
+            anchorCache.current = null;
+            syncPreview();
+        };
+
+        pane?.addEventListener('toggle', onToggle, true);
+
+        return () => pane?.removeEventListener('toggle', onToggle, true);
+    });
 
     useEffect(() => {
         const handle = handleRef.current;
