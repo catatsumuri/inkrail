@@ -12,13 +12,16 @@ use Closure;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\PasswordReset;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
+use Illuminate\Http\Request;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
@@ -53,6 +56,9 @@ class AppServiceProvider extends ServiceProvider
         $this->configureSecurityEventAccess();
         $this->configureZennPublishing();
         $this->configureArticleBackups();
+        foreach (['api-token-creation', 'api-token-revocation'] as $limiter) {
+            RateLimiter::for($limiter, fn (Request $request) => Limit::perMinute(6)->by((string) $request->user()->getAuthIdentifier()));
+        }
     }
 
     /**

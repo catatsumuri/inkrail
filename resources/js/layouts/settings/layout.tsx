@@ -11,6 +11,7 @@ import { edit } from '@/routes/profile';
 import { edit as editSecurity } from '@/routes/security';
 /* @chisel-password-confirmation */
 import { index as sessionsIndex } from '@/routes/sessions';
+import { index as apiTokensIndex } from '@/routes/api-tokens';
 /* @end-chisel-password-confirmation */
 import type { NavItem } from '@/types';
 
@@ -37,6 +38,12 @@ const sidebarNavItems: SettingsNavItem[] = [
         icon: null,
         requiresFeature: 'password_confirmation',
     },
+    {
+        title: 'API tokens',
+        href: apiTokensIndex(),
+        icon: null,
+        requiresFeature: 'password_confirmation',
+    },
     /* @end-chisel-password-confirmation */
     {
         title: 'Appearance',
@@ -48,10 +55,13 @@ const sidebarNavItems: SettingsNavItem[] = [
 export default function SettingsLayout({ children }: PropsWithChildren) {
     const { isCurrentOrParentUrl } = useCurrentUrl();
     const { __ } = lang();
-    const { features } = usePage().props;
+    const { features, auth } = usePage().props;
 
     const navItems = sidebarNavItems.filter(
-        (item) => !item.requiresFeature || features[item.requiresFeature],
+        (item) =>
+            (!item.requiresFeature || features[item.requiresFeature]) &&
+            (item.title !== 'API tokens' ||
+                (!auth.user.is_sandbox && !auth.user.is_showcase_owner)),
     );
 
     return (
