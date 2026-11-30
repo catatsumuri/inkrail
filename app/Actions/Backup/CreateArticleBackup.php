@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
+use Throwable;
 use ZipArchive;
 
 /**
@@ -31,7 +32,7 @@ class CreateArticleBackup
 
     public const REPOSITORY_FILES_DIRECTORY = '_repository_files/';
 
-    public function __construct(private WithZennSyncLock $withSyncLock) {}
+    public function __construct(private WithZennSyncLock $withSyncLock, private ZipArchive $zip) {}
 
     /**
      * Identify the installation without exporting its encryption key. A changed
@@ -65,13 +66,20 @@ class CreateArticleBackup
     {
         File::ensureDirectoryExists(dirname($path));
 
-        $zip = new ZipArchive;
-
-        if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
-            throw new RuntimeException("Failed to create zip: {$path}");
+        $temporary = @tempnam(dirname($path), '.inkrail-backup-');
+        if ($temporary === false) {
+            throw new RuntimeException("Failed to create temporary zip: {$path}");
         }
 
+        $zip = $this->zip;
+        $opened = false;
+
         try {
+            if ($zip->open($temporary, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
+                throw new RuntimeException("Failed to create zip: {$path}");
+            }
+            $opened = true;
+
             $usernames = DB::table('users')->pluck('username', 'id');
 
             $namespaces = DB::table('article_namespaces')->orderBy('id')->get();
@@ -93,7 +101,7 @@ class CreateArticleBackup
                     continue;
                 }
 
-                $zip->addFromString(self::FILES_DIRECTORY.$image->path, (string) $disk->get($image->storagePath()));
+                $this->addEntry(self::FILES_DIRECTORY.$image->path, (string) $disk->get($image->storagePath()));
                 $images[] = [
                     'path' => $image->path,
                     'mime' => $image->mime,
@@ -104,22 +112,22 @@ class CreateArticleBackup
                 ];
             }
 
-            foreach ($this->untrackedReferencedImages() as $path => $mime) {
+            foreach ($this->untrackedReferencedImages() as $imagePath => $mime) {
                 $check();
-                if (! $disk->exists(ArticleImage::DIRECTORY.'/'.$path)) {
-                    if ($disk->exists(RepositoryImageStore::DIRECTORY.'/'.$path)) {
+                if (! $disk->exists(ArticleImage::DIRECTORY.'/'.$imagePath)) {
+                    if ($disk->exists(RepositoryImageStore::DIRECTORY.'/'.$imagePath)) {
                         continue;
                     }
-                    $missingImages[] = $path;
+                    $missingImages[] = $imagePath;
 
                     continue;
                 }
 
-                $zip->addFromString(self::FILES_DIRECTORY.$path, (string) $disk->get(ArticleImage::DIRECTORY.'/'.$path));
+                $this->addEntry(self::FILES_DIRECTORY.$imagePath, (string) $disk->get(ArticleImage::DIRECTORY.'/'.$imagePath));
                 $images[] = [
-                    'path' => $path,
+                    'path' => $imagePath,
                     'mime' => $mime,
-                    'size' => $disk->size(ArticleImage::DIRECTORY.'/'.$path),
+                    'size' => $disk->size(ArticleImage::DIRECTORY.'/'.$imagePath),
                     'owner' => null,
                     'created_at' => now()->toIso8601String(),
                     'updated_at' => now()->toIso8601String(),
@@ -134,7 +142,7 @@ class CreateArticleBackup
                     continue;
                 }
                 $bytes = $disk->get($storagePath);
-                $zip->addFromString(self::REPOSITORY_FILES_DIRECTORY.$imagePath, $bytes);
+                $this->addEntry(self::REPOSITORY_FILES_DIRECTORY.$imagePath, $bytes);
                 $repositoryImages[] = ['path' => $imagePath, 'sha256' => hash('sha256', $bytes), 'size' => strlen($bytes)];
             }
 
@@ -150,7 +158,7 @@ class CreateArticleBackup
                 'repository_images' => $repositoryImages,
             ];
 
-            $zip->addFromString(self::MANIFEST_FILE, $this->encode([
+            $this->addEntry(self::MANIFEST_FILE, $this->encode([
                 'format' => self::FORMAT,
                 'source_id' => self::sourceId(),
                 'description' => $description !== null && trim($description) !== '' ? trim($description) : null,
@@ -159,9 +167,20 @@ class CreateArticleBackup
                 'namespace_count' => count($data['namespaces']),
                 'image_count' => count($images) + count($repositoryImages),
             ]));
-            $zip->addFromString(self::DATA_FILE, $this->encode($data));
+            $this->addEntry(self::DATA_FILE, $this->encode($data));
 
             $check();
+
+            if (! @$zip->close()) {
+                throw new RuntimeException("Failed to save zip: {$path}");
+            }
+            $opened = false;
+
+            $check();
+
+            if (! @rename($temporary, $path)) {
+                throw new RuntimeException("Failed to publish zip: {$path}");
+            }
 
             return [
                 'articles' => count($articles),
@@ -170,7 +189,22 @@ class CreateArticleBackup
                 'missing_images' => $missingImages,
             ];
         } finally {
-            $zip->close();
+            if ($opened) {
+                try {
+                    $zip->unchangeAll();
+                    @$zip->close();
+                } catch (Throwable) {
+                    // Preserve the original failure while discarding the unfinished archive.
+                }
+            }
+            @unlink($temporary);
+        }
+    }
+
+    private function addEntry(string $name, string $contents): void
+    {
+        if (! @$this->zip->addFromString($name, $contents)) {
+            throw new RuntimeException("Failed to add zip entry: {$name}");
         }
     }
 
