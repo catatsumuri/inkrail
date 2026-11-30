@@ -256,6 +256,7 @@ test('an image write failure rolls back Sandbox data and removes only files writ
 });
 
 test('the web restore reports skipped foreign Sandbox links and audits the successful content restore', function () {
+    app()->setLocale('en');
     Storage::fake('sandbox-backup-archives');
     config(['articles.backup_disk' => 'sandbox-backup-archives']);
     $article = sandboxBackupDocument();
@@ -268,7 +269,7 @@ test('the web restore reports skipped foreign Sandbox links and audits the succe
     $this->actingAs($owner)->post(route('backups.restore', $filename), ['confirmation' => 'restore'])
         ->assertRedirect(route('dashboard'))
         ->assertInertiaFlash('toast.type', 'warning')
-        ->assertInertiaFlash('toast.message', 'バックアップから1件の記事を復元しました。 別環境のSandbox GitHub連携 1 件は引き継ぎませんでした。');
+        ->assertInertiaFlash('toast.message', 'Restored 1 article(s) from the backup. 1 Sandbox GitHub source link(s) from another environment were not restored.');
 
     expect(Article::sole()->translations->sole()->content)->toBe('Original body');
     expect(DB::table('article_github_sources')->count())->toBe(0);
