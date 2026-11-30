@@ -68,6 +68,10 @@ class RepositoryImageStore
             $bytes = $this->jpegs->sanitize($bytes);
         }
 
+        if (strlen($bytes) > self::MAX_BYTES) {
+            throw new InvalidArgumentException('The sanitized repository image exceeds the size limit.');
+        }
+
         $disk = Storage::disk(ArticleImage::disk());
         $storagePath = self::DIRECTORY.'/'.$path;
         $exists = $disk->exists($storagePath);

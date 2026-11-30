@@ -236,3 +236,36 @@ test('removes every EXIF segment while retaining XMP and rejects conflicting ori
     $rotated = privacyJpeg(6);
     expect(fn () => app(JpegSanitizer::class)->sanitize(substr($rotated, 0, 2).$exif.substr($rotated, 2)))->toThrow(InvalidArgumentException::class, 'Conflicting');
 });
+
+test('rejects oversized sanitized repository JPEGs without creating or overwriting files', function (bool $existing) {
+    Storage::fake('public');
+    config(['articles.image_disk' => 'public']);
+    $original = privacyWithoutExif(privacyJpeg());
+    if ($existing) {
+        Storage::disk('public')->put('repository-images/photo.jpg', $original);
+    }
+    $this->mock(JpegSanitizer::class)->shouldReceive('sanitize')->once()->with(privacyJpeg())
+        ->andReturn(str_repeat('x', RepositoryImageStore::MAX_BYTES + 1));
+
+    $result = app(RepositoryImageStore::class)->importFiles([
+        ['path' => 'images/photo.jpg', 'sha' => 'unused', 'content' => privacyJpeg()],
+    ], function (): void {});
+
+    expect($result['invalid'])->toBe(1);
+    expect($result['items'])->toBe([['path' => 'images/photo.jpg', 'status' => 'invalid']]);
+    if ($existing) {
+        expect(Storage::disk('public')->get('repository-images/photo.jpg'))->toBe($original);
+    } else {
+        Storage::disk('public')->assertEmpty();
+    }
+})->with([false, true]);
+
+test('accepts a sanitized repository image at the exact byte limit', function () {
+    Storage::fake('public');
+    config(['articles.image_disk' => 'public']);
+    $sanitized = str_repeat('x', RepositoryImageStore::MAX_BYTES);
+    $this->mock(JpegSanitizer::class)->shouldReceive('sanitize')->once()->with(privacyJpeg())->andReturn($sanitized);
+
+    expect(app(RepositoryImageStore::class)->put('photo.jpg', privacyJpeg()))->toBe('created');
+    expect(Storage::disk('public')->get('repository-images/photo.jpg'))->toBe($sanitized);
+});
