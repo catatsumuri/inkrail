@@ -1,0 +1,107 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Article;
+use App\Models\ArticleReferrer;
+use Illuminate\Database\QueryException;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cookie;
+
+/**
+ * Counts reads of published articles and the hosts readers arrive from.
+ * Bots, prefetches, the owner and repeat reads within the window are skipped.
+ */
+class ArticleViewTracker
+{
+    public const COOKIE_PREFIX = 'article_viewed_';
+
+    public const WINDOW_MINUTES = 60;
+
+    private const BOT_SIGNATURES = [
+        'bot', 'crawler', 'spider', 'slurp', 'facebookexternalhit', 'twitterbot',
+        'slackbot', 'discordbot', 'linkedinbot', 'embedly', 'curl', 'wget',
+    ];
+
+    public function track(Request $request, Article $article): void
+    {
+        if (! $this->shouldCount($request, $article)) {
+            return;
+        }
+
+        Article::query()->whereKey($article->id)->toBase()->increment('page_views');
+        $this->recordReferrer($request, $article);
+
+        Cookie::queue(self::COOKIE_PREFIX.$article->id, '1', self::WINDOW_MINUTES);
+    }
+
+    public function shouldCount(Request $request, Article $article): bool
+    {
+        return $request->isMethod('GET')
+            && $request->user()?->id !== $article->user_id
+            && ! $request->hasCookie(self::COOKIE_PREFIX.$article->id)
+            && ! $this->isBot($request)
+            && ! $this->isPrefetch($request);
+    }
+
+    private function isBot(Request $request): bool
+    {
+        $agent = strtolower((string) $request->userAgent());
+
+        foreach (self::BOT_SIGNATURES as $signature) {
+            if (str_contains($agent, $signature)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function isPrefetch(Request $request): bool
+    {
+        return str_contains(strtolower((string) $request->header('Sec-Purpose')), 'prefetch')
+            || strtolower((string) $request->header('Purpose')) === 'prefetch'
+            || strtolower((string) $request->header('X-Moz')) === 'prefetch'
+            || strtolower((string) $request->header('X-Purpose')) === 'preview';
+    }
+
+    /**
+     * The lower-cased host of the Referer header, or null when it is missing,
+     * malformed or points back at this site.
+     */
+    public function referrerHost(Request $request): ?string
+    {
+        $referer = mb_substr(trim((string) $request->headers->get('referer')), 0, 2048);
+        $host = $referer === '' ? null : parse_url($referer, PHP_URL_HOST);
+
+        if (! is_string($host) || $host === '' || strlen($host) > 255) {
+            return null;
+        }
+
+        $host = strtolower($host);
+
+        return $host === strtolower($request->getHost()) ? null : $host;
+    }
+
+    private function recordReferrer(Request $request, Article $article): void
+    {
+        $host = $this->referrerHost($request);
+        if ($host === null) {
+            return;
+        }
+
+        $increment = fn (): int => ArticleReferrer::query()
+            ->where('article_id', $article->id)->where('host', $host)
+            ->incrementEach(['count' => 1], ['last_seen_at' => now()]);
+
+        if ($increment() > 0) {
+            return;
+        }
+
+        try {
+            ArticleReferrer::query()->create(['article_id' => $article->id, 'host' => $host, 'count' => 1, 'last_seen_at' => now()]);
+        } catch (QueryException) {
+            $increment();
+        }
+    }
+}

@@ -72,6 +72,10 @@ class ArticleController extends Controller
         return Inertia::render('articles/show', [
             'article' => [...$article->only(['id', 'title', 'content', 'slug', 'is_published', 'published_at', 'edit_version', 'topics', 'eyecatch', 'eyecatch_url']), 'is_sandbox' => $article->isSandbox(), 'publication_status' => $article->publicationStatus(), ...$article->languageMetadata(), 'translationStatus' => $article->translationStatus(), 'translations' => $article->translations->mapWithKeys(fn ($translation) => [$translation->locale => $translation->only(['title', 'content'])])->all()],
             'canPushToZenn' => Gate::allows('push-to-zenn', $article),
+            'stats' => [
+                'page_views' => $article->page_views,
+                'referrers' => $article->referrers()->orderByDesc('count')->orderBy('host')->limit(10)->get(['host', 'count'])->all(),
+            ],
             'githubSourceDeletion' => $source === null ? null : [
                 'repository' => $source->repository, 'branch' => $source->branch, 'path' => $source->path,
                 'confirmation' => $deleteSource->confirmation($article, $source),
