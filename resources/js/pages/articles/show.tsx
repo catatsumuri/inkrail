@@ -73,23 +73,31 @@ export default function Show({
     const [deleteGithubSource, setDeleteGithubSource] = useState(false);
     const [saving, setSaving] = useState(false);
     const [saveLogs, setSaveLogs] = useState<string[]>([]);
-    async function saveToGitHub() {
+    const [canRecreate, setCanRecreate] = useState(false);
+    async function saveToGitHub(recreate = false) {
         if (saving) return;
         setSaving(true);
         setSaveLogs([]);
+        setCanRecreate(false);
         let complete = false;
         try {
             const token = document.cookie
                 .split('; ')
                 .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
                 ?.slice(11);
-            const response = await fetch(ZennPushController.url(article.id), {
-                method: 'POST',
-                headers: {
-                    Accept: 'text/event-stream',
-                    'X-XSRF-TOKEN': decodeURIComponent(token ?? ''),
+            const response = await fetch(
+                ZennPushController.url(
+                    article.id,
+                    recreate ? { query: { recreate: 1 } } : undefined,
+                ),
+                {
+                    method: 'POST',
+                    headers: {
+                        Accept: 'text/event-stream',
+                        'X-XSRF-TOKEN': decodeURIComponent(token ?? ''),
+                    },
                 },
-            });
+            );
             if (
                 !response.ok ||
                 !response.body ||
@@ -117,7 +125,9 @@ export default function Show({
                     const entry = JSON.parse(data.slice(6)) as {
                         message: string;
                         time: string;
+                        code?: string;
                     };
+                    if (entry.code === 'remote_missing') setCanRecreate(true);
                     setSaveLogs((logs) => [
                         ...logs,
                         `${new Date(entry.time).toLocaleTimeString()} ${__(entry.message)}`,
@@ -291,7 +301,10 @@ export default function Show({
                                 onOpenChange={(open) => {
                                     if (saving) return;
                                     setSaveDialogOpen(open);
-                                    if (!open) setSaveLogs([]);
+                                    if (!open) {
+                                        setSaveLogs([]);
+                                        setCanRecreate(false);
+                                    }
                                 }}
                             >
                                 <Tooltip>
@@ -364,14 +377,26 @@ export default function Show({
                                                 {__('Close')}
                                             </Button>
                                         </DialogClose>
-                                        <Button
-                                            disabled={
-                                                saving || saveLogs.length > 0
-                                            }
-                                            onClick={saveToGitHub}
-                                        >
-                                            {__('Save to GitHub')}
-                                        </Button>
+                                        {canRecreate ? (
+                                            <Button
+                                                disabled={saving}
+                                                onClick={() =>
+                                                    saveToGitHub(true)
+                                                }
+                                            >
+                                                {__('Create the file again')}
+                                            </Button>
+                                        ) : (
+                                            <Button
+                                                disabled={
+                                                    saving ||
+                                                    saveLogs.length > 0
+                                                }
+                                                onClick={() => saveToGitHub()}
+                                            >
+                                                {__('Save to GitHub')}
+                                            </Button>
+                                        )}
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>

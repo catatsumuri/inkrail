@@ -3,6 +3,7 @@
 namespace App\Actions\Zenn;
 
 use App\Exceptions\ZennPushException;
+use App\Exceptions\ZennRemoteFileMissingException;
 use App\Models\Article;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -26,11 +27,13 @@ class PushArticleToZenn
     ) {}
 
     /**
+     * @param  bool  $recreateIfMissing  Create the linked file again when it was removed from the remote branch.
      * @return array{zennSlug: string, changed: bool}
      *
      * @throws ZennPushException
+     * @throws ZennRemoteFileMissingException
      */
-    public function __invoke(Article $article, ?Closure $progress = null): array
+    public function __invoke(Article $article, ?Closure $progress = null, bool $recreateIfMissing = false): array
     {
         if ($article->fresh()?->isSandbox()) {
             throw new ZennPushException('Sandbox documents cannot be sent to Zenn.');
@@ -38,10 +41,10 @@ class PushArticleToZenn
 
         $progress?->__invoke('progress', ['message' => 'Acquiring repository lock.']);
         try {
-            return ($this->syncLock)(function (Closure $checkLock) use ($article, $progress): array {
+            return ($this->syncLock)(function (Closure $checkLock) use ($article, $progress, $recreateIfMissing): array {
                 $progress?->__invoke('progress', ['message' => 'Preparing article.']);
 
-                return $this->push($article->refresh(), $checkLock, $progress);
+                return $this->push($article->refresh(), $checkLock, $progress, $recreateIfMissing);
             });
         } catch (LockTimeoutException $exception) {
             throw new ZennPushException('The repository is busy or the sync lock was lost. Try again shortly.', previous: $exception);
@@ -49,7 +52,7 @@ class PushArticleToZenn
     }
 
     /** @return array{zennSlug: string, changed: bool} */
-    private function push(Article $article, Closure $checkLock, ?Closure $progress): array
+    private function push(Article $article, Closure $checkLock, ?Closure $progress, bool $recreateIfMissing): array
     {
         $repository = config('services.github_zenn.repository');
         $token = config('services.github_zenn.token');
@@ -96,8 +99,13 @@ class PushArticleToZenn
                 $path = $article->zenn_path;
                 $sha = $this->remoteSha($client, $repository, $branch, $path);
 
-                if ($sha === null || $article->zenn_sha === null || $sha !== $article->zenn_sha) {
-                    throw new ZennPushException('The Zenn file has changed or was deleted since the last sync. Sending was stopped to protect the remote article.');
+                if ($sha === null) {
+                    if (! $recreateIfMissing) {
+                        throw new ZennRemoteFileMissingException('The Zenn file was deleted since the last sync.');
+                    }
+                    $progress?->__invoke('progress', ['message' => 'Recreating the missing Zenn file.']);
+                } elseif ($article->zenn_sha === null || $sha !== $article->zenn_sha) {
+                    throw new ZennPushException('The Zenn file has changed since the last sync. Sending was stopped to protect the remote article.');
                 }
             } else {
                 $path = $this->newPath($client, $article, $repository, $branch);
