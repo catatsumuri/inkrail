@@ -369,7 +369,7 @@ test('sending an imported article uses its original remote path and preserves fr
     $article = $owner->articles()->sole();
     $baseline = $article->zenn_sha;
     Http::fake([
-        'api.github.com/repos/owner/zenn/contents/articles/original-article.md?ref=main' => Http::response(['sha' => $baseline]),
+        'api.github.com/repos/owner/zenn/contents/articles/original-article.md?ref=head-sha' => Http::response(['sha' => $baseline]),
         'api.github.com/repos/owner/zenn/git/ref/heads/main' => Http::response(['object' => ['sha' => 'head-sha']]),
         'api.github.com/repos/owner/zenn/git/commits/head-sha' => Http::response(['tree' => ['sha' => 'base-tree-sha']]),
         'api.github.com/repos/owner/zenn/git/trees' => Http::response(['sha' => 'new-tree-sha'], 201),
