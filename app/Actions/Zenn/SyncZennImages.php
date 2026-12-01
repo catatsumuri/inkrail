@@ -4,7 +4,6 @@ namespace App\Actions\Zenn;
 
 use App\Exceptions\ZennPushException;
 use App\Models\ArticleImage;
-use Closure;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Storage;
 use League\CommonMark\Environment\Environment;
@@ -17,10 +16,13 @@ class SyncZennImages
     private const MAX_BYTES = 3_000_000;
 
     /**
-     * Validate every referenced repository image before uploading missing files.
-     * Existing remote images are never overwritten or deleted.
+     * Validate every referenced repository image and collect the missing files.
+     * Existing remote images are never overwritten or deleted. Nothing is written
+     * here: the caller commits the returned files together with the article.
+     *
+     * @return array<string, string> Raw repository path => file bytes for images missing on GitHub.
      */
-    public function __invoke(string $content, PendingRequest $client, string $repository, string $branch, Closure $checkLock, ?string $eyecatchUrl = null): bool
+    public function __invoke(string $content, PendingRequest $client, string $repository, string $branch, ?string $eyecatchUrl = null): array
     {
         $environment = new Environment;
         $environment->addExtension(new CommonMarkCoreExtension);
@@ -65,7 +67,7 @@ class SyncZennImages
                 if ($bytes === null) {
                     throw new ZennPushException('A referenced image is missing locally and on GitHub.');
                 }
-                $uploads[$apiPath] = $bytes;
+                $uploads[$path] = $bytes;
 
                 continue;
             }
@@ -80,15 +82,6 @@ class SyncZennImages
             }
         }
 
-        foreach ($uploads as $path => $bytes) {
-            $checkLock();
-            $client->put("/repos/{$repository}/contents/{$path}", [
-                'message' => 'docs: sync image from InkRail',
-                'content' => base64_encode($bytes),
-                'branch' => $branch,
-            ])->throw();
-        }
-
-        return $uploads !== [];
+        return $uploads;
     }
 }
