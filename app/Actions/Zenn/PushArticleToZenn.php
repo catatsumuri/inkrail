@@ -14,7 +14,7 @@ use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 
 /**
- * Commit the Japanese version of an article to the Zenn GitHub repository through the GitHub contents API.
+ * Commit the Japanese version of an article, together with its missing images, to the Zenn GitHub repository as a single commit through the GitHub Git Data API.
  */
 class PushArticleToZenn
 {
@@ -89,6 +89,9 @@ class PushArticleToZenn
                     return null;
                 });
 
+            $progress?->__invoke('progress', ['message' => 'Reading the repository head.']);
+            $headSha = $this->headCommitSha($client, $repository, $branch);
+
             if ($article->zenn_path !== null) {
                 $path = $article->zenn_path;
                 $sha = $this->remoteSha($client, $repository, $branch, $path);
@@ -101,33 +104,93 @@ class PushArticleToZenn
                 $sha = null;
             }
 
-            $progress?->__invoke('progress', ['message' => 'Checking and syncing images.']);
-            $imagesChanged = ($this->syncImages)(
+            $progress?->__invoke('progress', ['message' => 'Checking images.']);
+            $images = ($this->syncImages)(
                 $article->translations->firstWhere('locale', RenderZennArticle::LOCALE)->content ?? '',
-                $client, $repository, $branch, $checkLock, $article->eyecatch_url,
+                $client, $repository, $branch, $article->eyecatch_url,
             );
+            $articleChanged = $sha !== $this->blobSha($markdown);
+            $zennSlug = basename($path, '.md');
 
-            if ($sha === $this->blobSha($markdown)) {
-                return ['zennSlug' => basename($path, '.md'), 'changed' => $imagesChanged];
+            if (! $articleChanged && $images === []) {
+                return ['zennSlug' => $zennSlug, 'changed' => false];
             }
 
-            $progress?->__invoke('progress', ['message' => 'Committing article.']);
-            $zennSlug = basename($path, '.md');
-            $client->put("/repos/{$repository}/contents/{$path}", array_filter([
-                'message' => "docs: sync {$article->slug} from InkRail",
-                'content' => base64_encode($markdown),
-                'branch' => $branch,
-                'sha' => $sha,
-            ], fn (mixed $value): bool => $value !== null))->throw();
+            $progress?->__invoke('progress', ['message' => 'Committing article and images.']);
+            $this->commit(
+                $client, $repository, $branch, $headSha, $checkLock,
+                "docs: sync {$article->slug} from InkRail",
+                $articleChanged ? [$path => $markdown] : [],
+                $images,
+            );
 
             $checkLock();
-            $progress?->__invoke('progress', ['message' => 'Saving sync state.']);
-            $this->rememberSync($article, $repository, $branch, $path, $this->blobSha($markdown));
+            if ($articleChanged) {
+                $progress?->__invoke('progress', ['message' => 'Saving sync state.']);
+                $this->rememberSync($article, $repository, $branch, $path, $this->blobSha($markdown));
+            }
         } catch (ConnectionException|RequestException $exception) {
             throw new ZennPushException('GitHub rejected the request or could not be reached.', previous: $exception);
         }
 
         return ['zennSlug' => $zennSlug, 'changed' => true];
+    }
+
+    /**
+     * @throws RequestException
+     */
+    private function headCommitSha(PendingRequest $client, string $repository, string $branch): string
+    {
+        $sha = $client->get("/repos/{$repository}/git/ref/heads/".implode('/', array_map(rawurlencode(...), explode('/', $branch))))
+            ->throw()->json('object.sha');
+
+        if (! is_string($sha) || $sha === '') {
+            throw new ZennPushException('GitHub did not return the branch head.');
+        }
+
+        return $sha;
+    }
+
+    /**
+     * Write every file in one commit through the Git Data API. The branch ref is moved
+     * without force, so GitHub rejects the update if anyone pushed since the head was read.
+     *
+     * @param  array<string, string>  $texts  Repository path => UTF-8 text.
+     * @param  array<string, string>  $binaries  Repository path => raw bytes.
+     *
+     * @throws RequestException
+     */
+    private function commit(PendingRequest $client, string $repository, string $branch, string $headSha, Closure $checkLock, string $message, array $texts, array $binaries): void
+    {
+        $baseTree = $client->get("/repos/{$repository}/git/commits/{$headSha}")->throw()->json('tree.sha');
+        if (! is_string($baseTree) || $baseTree === '') {
+            throw new ZennPushException('GitHub did not return the branch tree.');
+        }
+
+        $entries = [];
+        foreach ($binaries as $path => $bytes) {
+            $checkLock();
+            $blobSha = $client->post("/repos/{$repository}/git/blobs", ['content' => base64_encode($bytes), 'encoding' => 'base64'])
+                ->throw()->json('sha');
+            if (! is_string($blobSha) || $blobSha === '') {
+                throw new ZennPushException('GitHub did not return a blob SHA.');
+            }
+            $entries[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'sha' => $blobSha];
+        }
+        foreach ($texts as $path => $text) {
+            $entries[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => $text];
+        }
+
+        $treeSha = $client->post("/repos/{$repository}/git/trees", ['base_tree' => $baseTree, 'tree' => $entries])->throw()->json('sha');
+        $commitSha = is_string($treeSha) && $treeSha !== ''
+            ? $client->post("/repos/{$repository}/git/commits", ['message' => $message, 'tree' => $treeSha, 'parents' => [$headSha]])->throw()->json('sha')
+            : null;
+        if (! is_string($commitSha) || $commitSha === '') {
+            throw new ZennPushException('GitHub did not create the commit.');
+        }
+
+        $checkLock();
+        $client->patch("/repos/{$repository}/git/refs/heads/".implode('/', array_map(rawurlencode(...), explode('/', $branch))), ['sha' => $commitSha, 'force' => false])->throw();
     }
 
     /**

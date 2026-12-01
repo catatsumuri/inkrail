@@ -370,14 +370,19 @@ test('sending an imported article uses its original remote path and preserves fr
     $baseline = $article->zenn_sha;
     Http::fake([
         'api.github.com/repos/owner/zenn/contents/articles/original-article.md?ref=main' => Http::response(['sha' => $baseline]),
-        'api.github.com/repos/owner/zenn/contents/articles/original-article.md' => Http::response([], 200),
+        'api.github.com/repos/owner/zenn/git/ref/heads/main' => Http::response(['object' => ['sha' => 'head-sha']]),
+        'api.github.com/repos/owner/zenn/git/commits/head-sha' => Http::response(['tree' => ['sha' => 'base-tree-sha']]),
+        'api.github.com/repos/owner/zenn/git/trees' => Http::response(['sha' => 'new-tree-sha'], 201),
+        'api.github.com/repos/owner/zenn/git/commits' => Http::response(['sha' => 'new-commit-sha'], 201),
+        'api.github.com/repos/owner/zenn/git/refs/heads/main' => Http::response([]),
     ]);
 
     $this->actingAs($owner)->post(route('articles.zenn.push', $article))->assertSessionHas('inertia.flash_data.toast.type', 'success');
 
-    $put = Http::recorded(fn (Request $request): bool => $request->method() === 'PUT')->sole()[0];
-    expect($put['sha'])->toBe($baseline);
-    preg_match('/\A---\n(.*?)\n---/s', base64_decode($put['content']), $matches);
+    $tree = Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/git/trees'))->sole()[0];
+    expect($tree['tree'])->toHaveCount(1);
+    expect($tree['tree'][0]['path'])->toBe('articles/original-article.md');
+    preg_match('/\A---\n(.*?)\n---/s', $tree['tree'][0]['content'], $matches);
     expect(Yaml::parse($matches[1]))->toMatchArray(['emoji' => '🐱', 'type' => 'idea', 'topics' => ['laravel'], 'custom_field' => 'keep-me', 'inkrail_id' => $article->sync_id]);
     expect($article->fresh()->zenn_local_sha)->toBe($article->fresh()->zenn_sha);
 });
