@@ -15,7 +15,7 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 uses(LazilyRefreshDatabase::class);
 
-const ZENN_READ = 'api.github.com/repos/owner/zenn/contents/articles/*.md?ref=main';
+const ZENN_READ = 'api.github.com/repos/owner/zenn/contents/articles/*.md?ref=head-sha';
 const ZENN_GIT = 'api.github.com/repos/owner/zenn/git/';
 
 beforeEach(function () {
@@ -285,7 +285,7 @@ test('restores the article and its images in one commit after the repository was
     ])->save();
     Http::fake([
         ZENN_READ => Http::response([], 404),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response([], 404),
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response([], 404),
         ...zennGit(),
     ]);
 
@@ -524,7 +524,7 @@ test('commits the article and its referenced images once in a single commit, ign
     }
     Http::fake([
         ZENN_READ => Http::response([], 404),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response([], 404),
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response([], 404),
         ...zennGit(),
     ]);
 
@@ -551,7 +551,7 @@ test('repairs missing images even when article content is unchanged', function (
     $article->forceFill(['zenn_repository' => 'owner/zenn', 'zenn_branch' => 'main', 'zenn_path' => 'articles/existing.md', 'zenn_sha' => $sha])->save();
     Http::fake([
         ZENN_READ => Http::response(['sha' => $sha]),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response(
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response(
             ['type' => 'file', 'size' => strlen($bytes), 'sha' => sha1('blob '.strlen($bytes)."\0".$bytes)], $remoteExists ? 200 : 404
         ),
         ...zennGit(),
@@ -576,7 +576,7 @@ test('does not write an article when a repository image cannot be safely synced'
     $article->replaceTranslations(['ja' => ['title' => '画像', 'content' => "![image](/images/{$filename})"]]);
     Http::fake([
         ZENN_READ => Http::response([], 404),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response(
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response(
             ['type' => 'file', 'size' => strlen($bytes), 'sha' => 'different-sha'], $failure === 'conflict' ? 200 : 404
         ),
         ...zennGit(),
@@ -597,7 +597,7 @@ test('keeps valid repository-only images without requiring a local copy', functi
     $article->replaceTranslations(['ja' => ['title' => '画像', 'content' => "![image](/images/{$path})"]]);
     Http::fake([
         ZENN_READ => Http::response([], 404), ...zennGit(),
-        'api.github.com/repos/owner/zenn/contents/images/'.$path.'?ref=main' => Http::response(['type' => 'file', 'size' => 100, 'sha' => 'remote-image-sha']),
+        'api.github.com/repos/owner/zenn/contents/images/'.$path.'?ref=head-sha' => Http::response(['type' => 'file', 'size' => 100, 'sha' => 'remote-image-sha']),
     ]);
 
     $this->actingAs($this->publisher)->post(route('articles.zenn.push', $article))
@@ -613,7 +613,7 @@ test('rejects invalid repository images before committing', function (string $ur
     $article->replaceTranslations(['ja' => ['title' => '画像', 'content' => "![image]({$url})"]]);
     Http::fake([
         ZENN_READ => Http::response([], 404),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response($remote),
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response($remote),
         ...zennGit(),
     ]);
 
@@ -639,7 +639,7 @@ test('checks all images before uploading any of them', function () {
     $article->replaceTranslations(['ja' => ['title' => '画像', 'content' => "![first](/images/{$filename})\n![missing](/images/missing.png)"]]);
     Http::fake([
         ZENN_READ => Http::response([], 404),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response([], 404),
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response([], 404),
         ...zennGit(),
     ]);
 
@@ -665,7 +665,7 @@ test('sends many images and the article as exactly one commit and one branch upd
     $article->replaceTranslations(['ja' => ['title' => '画像', 'content' => $content]]);
     Http::fake([
         ZENN_READ => Http::response([], 404),
-        'api.github.com/repos/owner/zenn/contents/images/*?ref=main' => Http::response([], 404),
+        'api.github.com/repos/owner/zenn/contents/images/*?ref=head-sha' => Http::response([], 404),
         ...zennGit(),
     ]);
 
@@ -681,4 +681,31 @@ test('sends many images and the article as exactly one commit and one branch upd
     foreach ($images as $path => $bytes) {
         expect($files[$path])->toBe($bytes);
     }
+});
+
+test('reads existence checks from the pinned head commit rather than the moving branch', function () {
+    $article = createZennArticle($this->publisher);
+    Http::fake([ZENN_READ => Http::response([], 404), ...zennGit()]);
+
+    $this->actingAs($this->publisher)->post(route('articles.zenn.push', $article))
+        ->assertSessionHas('inertia.flash_data.toast.type', 'success');
+
+    Http::assertNotSent(fn (Request $request): bool => $request->method() === 'GET' && str_contains($request->url(), '/contents/') && str_contains($request->url(), 'ref=main'));
+});
+
+test('records recreated only when a missing file was actually created again', function () {
+    $article = createZennArticle($this->publisher);
+    $markdown = "---\ntitle: \"日本語の題名\"\nemoji: \"📝\"\ntype: \"tech\"\ntopics: []\npublished: true\ninkrail_id: \"{$article->sync_id}\"\n---\n\n日本語の本文\n";
+    $sha = sha1('blob '.strlen($markdown)."\0".$markdown);
+    $article->forceFill([
+        'zenn_repository' => 'owner/zenn', 'zenn_branch' => 'main',
+        'zenn_path' => 'articles/inkrail-sync-0a1b2c3d.md', 'zenn_sha' => $sha,
+    ])->save();
+    Http::fake([ZENN_READ => Http::response(['sha' => $sha]), ...zennGit()]);
+
+    $this->actingAs($this->publisher)->post(route('articles.zenn.push', $article).'?recreate=1')
+        ->assertSessionHas('inertia.flash_data.toast.type', 'success');
+
+    expect(Activity::inLog('security')->where('event', 'article.zenn_pushed')->sole()->properties['recreated'])->toBeFalse();
+    expect(recordedCommits())->toBeEmpty();
 });

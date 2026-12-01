@@ -33,7 +33,7 @@ class ZennPushController extends Controller
                 };
                 try {
                     $result = $push($article, $emit, $recreate);
-                    $logSecurityEvent('article.zenn_pushed', $article, ['zenn_slug' => $result['zennSlug'], 'changed' => $result['changed'], 'published' => $article->is_published, 'recreated' => $recreate]);
+                    $logSecurityEvent('article.zenn_pushed', $article, ['zenn_slug' => $result['zennSlug'], 'changed' => $result['changed'], 'published' => $article->is_published, 'recreated' => $result['recreated']]);
                     $emit('result', ['status' => $result['changed'] ? 'saved' : 'unchanged', 'message' => $result['changed'] ? 'Saved to GitHub.' : 'The GitHub repository is already up to date.']);
                 } catch (\Throwable $exception) {
                     report($exception);
@@ -63,7 +63,7 @@ class ZennPushController extends Controller
             'zenn_slug' => $result['zennSlug'],
             'changed' => $result['changed'],
             'published' => $article->is_published,
-            'recreated' => $recreate,
+            'recreated' => $result['recreated'],
         ]);
         Inertia::flash('toast', ['type' => 'success', 'message' => __($result['changed'] ? 'Saved to GitHub.' : 'The GitHub repository is already up to date.')]);
 

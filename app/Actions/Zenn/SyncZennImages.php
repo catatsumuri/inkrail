@@ -22,7 +22,7 @@ class SyncZennImages
      *
      * @return array<string, string> Raw repository path => file bytes for images missing on GitHub.
      */
-    public function __invoke(string $content, PendingRequest $client, string $repository, string $branch, ?string $eyecatchUrl = null): array
+    public function __invoke(string $content, PendingRequest $client, string $repository, string $ref, ?string $eyecatchUrl = null): array
     {
         $environment = new Environment;
         $environment->addExtension(new CommonMarkCoreExtension);
@@ -62,7 +62,7 @@ class SyncZennImages
                 }
             }
 
-            $response = $client->get("/repos/{$repository}/contents/{$apiPath}", ['ref' => $branch]);
+            $response = $client->get("/repos/{$repository}/contents/{$apiPath}", ['ref' => $ref]);
             if ($response->notFound()) {
                 if ($bytes === null) {
                     throw new ZennPushException('A referenced image is missing locally and on GitHub.');

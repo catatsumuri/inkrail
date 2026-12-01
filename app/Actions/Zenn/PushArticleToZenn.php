@@ -28,7 +28,7 @@ class PushArticleToZenn
 
     /**
      * @param  bool  $recreateIfMissing  Create the linked file again when it was removed from the remote branch.
-     * @return array{zennSlug: string, changed: bool}
+     * @return array{zennSlug: string, changed: bool, recreated: bool}
      *
      * @throws ZennPushException
      * @throws ZennRemoteFileMissingException
@@ -51,7 +51,7 @@ class PushArticleToZenn
         }
     }
 
-    /** @return array{zennSlug: string, changed: bool} */
+    /** @return array{zennSlug: string, changed: bool, recreated: bool} */
     private function push(Article $article, Closure $checkLock, ?Closure $progress, bool $recreateIfMissing): array
     {
         $repository = config('services.github_zenn.repository');
@@ -97,7 +97,8 @@ class PushArticleToZenn
 
             if ($article->zenn_path !== null) {
                 $path = $article->zenn_path;
-                $sha = $this->remoteSha($client, $repository, $branch, $path);
+                $sha = $this->remoteSha($client, $repository, $headSha, $path);
+                $recreated = $sha === null;
 
                 if ($sha === null) {
                     if (! $recreateIfMissing) {
@@ -108,20 +109,21 @@ class PushArticleToZenn
                     throw new ZennPushException('The Zenn file has changed since the last sync. Sending was stopped to protect the remote article.');
                 }
             } else {
-                $path = $this->newPath($client, $article, $repository, $branch);
+                $path = $this->newPath($client, $article, $repository, $branch, $headSha);
                 $sha = null;
+                $recreated = false;
             }
 
             $progress?->__invoke('progress', ['message' => 'Checking images.']);
             $images = ($this->syncImages)(
                 $article->translations->firstWhere('locale', RenderZennArticle::LOCALE)->content ?? '',
-                $client, $repository, $branch, $article->eyecatch_url,
+                $client, $repository, $headSha, $article->eyecatch_url,
             );
             $articleChanged = $sha !== $this->blobSha($markdown);
             $zennSlug = basename($path, '.md');
 
             if (! $articleChanged && $images === []) {
-                return ['zennSlug' => $zennSlug, 'changed' => false];
+                return ['zennSlug' => $zennSlug, 'changed' => false, 'recreated' => false];
             }
 
             $progress?->__invoke('progress', ['message' => 'Committing article and images.']);
@@ -141,7 +143,7 @@ class PushArticleToZenn
             throw new ZennPushException('GitHub rejected the request or could not be reached.', previous: $exception);
         }
 
-        return ['zennSlug' => $zennSlug, 'changed' => true];
+        return ['zennSlug' => $zennSlug, 'changed' => true, 'recreated' => $recreated];
     }
 
     /**
@@ -204,9 +206,9 @@ class PushArticleToZenn
     /**
      * @throws RequestException
      */
-    private function remoteSha(PendingRequest $client, string $repository, string $branch, string $path): ?string
+    private function remoteSha(PendingRequest $client, string $repository, string $ref, string $path): ?string
     {
-        $response = $client->get("/repos/{$repository}/contents/{$path}", ['ref' => $branch]);
+        $response = $client->get("/repos/{$repository}/contents/{$path}", ['ref' => $ref]);
 
         if ($response->notFound()) {
             return null;
@@ -221,7 +223,7 @@ class PushArticleToZenn
         return $sha;
     }
 
-    private function newPath(PendingRequest $client, Article $article, string $repository, string $branch): string
+    private function newPath(PendingRequest $client, Article $article, string $repository, string $branch, string $ref): string
     {
         $attemptedFilenames = [];
         for ($attempt = 0; $attempt < 10; $attempt++) {
@@ -233,7 +235,7 @@ class PushArticleToZenn
                 continue;
             }
 
-            if ($this->remoteSha($client, $repository, $branch, $path) === null) {
+            if ($this->remoteSha($client, $repository, $ref, $path) === null) {
                 return $path;
             }
         }
