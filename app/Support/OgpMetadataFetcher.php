@@ -20,11 +20,15 @@ class OgpMetadataFetcher
 
     private const MAX_BODY_BYTES = 524288;
 
+    private const TOTAL_SECONDS = 8;
+
     /**
      * @return array{title: string, description: ?string, image: ?string}|null
      */
     public function fetch(string $url): ?array
     {
+        $deadline = microtime(true) + self::TOTAL_SECONDS;
+
         try {
             for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
                 $address = $this->resolvePublicAddress($url);
@@ -33,7 +37,13 @@ class OgpMetadataFetcher
                     return null;
                 }
 
-                $response = $this->request($url, $address);
+                $remaining = $deadline - microtime(true);
+
+                if ($remaining <= 0.5) {
+                    return null;
+                }
+
+                $response = $this->request($url, $address, $remaining);
 
                 if ($response->redirect()) {
                     $url = $this->absoluteUrl($url, $response->header('Location'));
@@ -101,7 +111,7 @@ class OgpMetadataFetcher
         return array_values(array_filter(array_map(fn (array $record): ?string => $record['ip'] ?? $record['ipv6'] ?? null, $records)));
     }
 
-    private function request(string $url, string $address): Response
+    private function request(string $url, string $address, float $seconds): Response
     {
         $parts = parse_url($url) ?: [];
         $host = trim($parts['host'] ?? '', '[]');
@@ -112,7 +122,7 @@ class OgpMetadataFetcher
             $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:{$port}:{$address}"]];
         }
 
-        return Http::connectTimeout(5)->timeout(10)->withoutRedirecting()->withOptions($options)
+        return Http::connectTimeout(min(5, $seconds))->timeout($seconds)->withoutRedirecting()->withOptions($options)
             ->withUserAgent('Mozilla/5.0 (compatible; InkRail-LinkCard/1.0)')
             ->accept('text/html,application/xhtml+xml')
             ->get($url);

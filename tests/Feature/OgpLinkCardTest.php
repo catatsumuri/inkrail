@@ -3,6 +3,7 @@
 use App\Support\CappedStream;
 use App\Support\OgpMetadataFetcher;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
 
 beforeEach(fn () => Cache::flush());
@@ -134,4 +135,15 @@ test('the response sink keeps only the first bytes of an oversized body', functi
     $sink->rewind();
 
     expect($sink->getContents())->toBe('0123456789');
+});
+
+test('it still answers when the cache is unavailable', function () {
+    Http::fake(['*' => Http::response(ogpPage('<title>Cache down</title>'), 200, ['Content-Type' => 'text/html'])]);
+    Cache::shouldReceive('get')->andThrow(new RuntimeException('database is locked'));
+    Cache::shouldReceive('put')->andThrow(new RuntimeException('database is locked'));
+    Exceptions::fake();
+
+    $this->getJson(route('ogp', ['url' => 'https://93.184.216.34/']))->assertOk()->assertJsonPath('title', 'Cache down');
+
+    Exceptions::assertReported(RuntimeException::class);
 });
