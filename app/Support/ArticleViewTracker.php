@@ -20,6 +20,9 @@ class ArticleViewTracker
 
     public const WINDOW_MINUTES = 60;
 
+    /** Distinct referrer hosts kept per article; further new hosts are ignored. */
+    public const MAX_REFERRER_HOSTS = 200;
+
     private const BOT_SIGNATURES = [
         'bot', 'crawler', 'spider', 'slurp', 'facebookexternalhit', 'twitterbot',
         'slackbot', 'discordbot', 'linkedinbot', 'embedly', 'curl', 'wget',
@@ -84,13 +87,17 @@ class ArticleViewTracker
     public function referrerHost(Request $request): ?string
     {
         $referer = mb_substr(trim((string) $request->headers->get('referer')), 0, 2048);
-        $host = $referer === '' ? null : parse_url($referer, PHP_URL_HOST);
+        $parts = $referer === '' ? false : parse_url($referer);
 
-        if (! is_string($host) || $host === '' || strlen($host) > 255) {
+        if (! is_array($parts) || ! in_array(strtolower($parts['scheme'] ?? ''), ['http', 'https'], true)) {
             return null;
         }
 
-        $host = strtolower($host);
+        $host = strtolower(trim((string) ($parts['host'] ?? ''), '[]'));
+
+        if ($host === '' || strlen($host) > 253 || filter_var($host, FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME) === false) {
+            return null;
+        }
 
         return $host === strtolower($request->getHost()) ? null : $host;
     }
@@ -107,6 +114,10 @@ class ArticleViewTracker
             ->incrementEach(['count' => 1], ['last_seen_at' => now()]);
 
         if ($increment() > 0) {
+            return;
+        }
+
+        if (ArticleReferrer::query()->where('article_id', $article->id)->count() >= self::MAX_REFERRER_HOSTS) {
             return;
         }
 

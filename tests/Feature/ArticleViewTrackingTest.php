@@ -3,6 +3,7 @@
 use App\Models\Article;
 use App\Models\ArticleReferrer;
 use App\Models\User;
+use App\Support\ArticleViewTracker;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Exceptions;
@@ -108,7 +109,24 @@ test('views without a usable referrer are counted but record no referrer', funct
 })->with([
     'absent' => [null],
     'malformed' => ['not a url'],
+    'non-http scheme' => ['ftp://files.example.com/x'],
+    'javascript scheme' => ['javascript://evil.example.com/%0Aalert(1)'],
+    'invalid host characters' => ['https://exa_mple<script>.com/'],
 ]);
+
+test('new referrer hosts stop being recorded at the per-article cap but existing ones still count', function () {
+    $article = publishedArticle();
+    ArticleReferrer::factory()->count(ArticleViewTracker::MAX_REFERRER_HOSTS - 1)->create(['article_id' => $article->id]);
+    ArticleReferrer::factory()->create(['article_id' => $article->id, 'host' => 'known.example.com', 'count' => 1]);
+
+    $this->withHeaders(['Referer' => 'https://new.example.com/'])->get(route('public.articles.show', $article->slug))->assertOk();
+    $this->withHeaders(['Referer' => 'https://known.example.com/'])->get(route('public.articles.show', $article->slug))->assertOk();
+
+    expect($article->fresh()->page_views)->toBe(2)
+        ->and(ArticleReferrer::where('article_id', $article->id)->count())->toBe(ArticleViewTracker::MAX_REFERRER_HOSTS)
+        ->and(ArticleReferrer::where('host', 'new.example.com')->exists())->toBeFalse()
+        ->and(ArticleReferrer::where('host', 'known.example.com')->value('count'))->toBe(2);
+});
 
 test('a referrer from this site itself is ignored', function () {
     $article = publishedArticle();
