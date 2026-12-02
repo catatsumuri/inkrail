@@ -1,4 +1,5 @@
 import ArticleCover from '@/components/article-cover';
+import ArticlePackageImport from '@/components/article-package-import';
 import { show as publicShow } from '@/actions/App/Http/Controllers/PublicArticleController';
 import ArticlePublicationTime from '@/components/article-publication-time';
 import ArticleLanguageNotice from '@/components/article-language-notice';
@@ -143,7 +144,8 @@ export default function Index({
                             )}
                         </p>
                     </div>
-                    {
+                    <div className="flex flex-wrap items-center gap-2">
+                        <ArticlePackageImport />
                         <Button asChild>
                             <Link
                                 href={create({
@@ -154,7 +156,7 @@ export default function Index({
                                 {createLabel}
                             </Link>
                         </Button>
-                    }
+                    </div>
                 </header>
                 {isSandbox && (
                     <div className="flex items-center gap-3 rounded-xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-950 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-100">

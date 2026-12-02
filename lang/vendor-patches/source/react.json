@@ -397,5 +397,22 @@
     "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "Published articles and imported images are public in InkRail. This operation does not write to GitHub.",
     "An API token was created for your account": "An API token was created for your account",
     "An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.": "An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.",
-    "If you do not recognize this token, review your API tokens and revoke it immediately.": "If you do not recognize this token, review your API tokens and revoke it immediately."
+    "If you do not recognize this token, review your API tokens and revoke it immediately.": "If you do not recognize this token, review your API tokens and revoke it immediately.",
+    "Import article": "Import article",
+    "Import an article package": "Import an article package",
+    "Adds the article in the package, with its history and images, as a new article owned by you. An article that already exists here, or whose slug is already used, is never changed: the import is rejected instead.": "Adds the article in the package, with its history and images, as a new article owned by you. An article that already exists here, or whose slug is already used, is never changed: the import is rejected instead.",
+    "Article package file": "Article package file",
+    "The package must be 100 MiB or smaller.": "The package must be 100 MiB or smaller.",
+    "Export article package": "Export article package",
+    "The file is not a valid InkRail article package.": "The file is not a valid InkRail article package.",
+    "The article package has too many files.": "The article package has too many files.",
+    "The article package contains an unexpected file.": "The article package contains an unexpected file.",
+    "The article package is too large.": "The article package is too large.",
+    "This article already exists here, or its slug is used by another article. Nothing was imported.": "This article already exists here, or its slug is used by another article. Nothing was imported.",
+    "This article already exists here. Nothing was imported.": "This article already exists here. Nothing was imported.",
+    "The slug \":slug\" is already used by another article. Nothing was imported.": "The slug \":slug\" is already used by another article. Nothing was imported.",
+    "This installation has no Sandbox namespace to import the document into.": "This installation has no Sandbox namespace to import the document into.",
+    "The article package could not be created.": "The article package could not be created.",
+    "The article package could not be imported.": "The article package could not be imported.",
+    "Article imported.": "Article imported."
 }
