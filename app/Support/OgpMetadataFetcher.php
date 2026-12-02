@@ -4,10 +4,12 @@ namespace App\Support;
 
 use DOMDocument;
 use DOMXPath;
+use GuzzleHttp\Psr7\Uri;
+use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use Psr\Http\Message\ResponseInterface;
 use Throwable;
 
 /**
@@ -45,8 +47,12 @@ class OgpMetadataFetcher
 
                 $response = $this->request($url, $address, $remaining);
 
-                if ($response->redirect()) {
-                    $url = $this->absoluteUrl($url, $response->header('Location'));
+                if ($response === null) {
+                    return null;
+                }
+
+                if ($response['status'] >= 300 && $response['status'] < 400) {
+                    $url = $this->absoluteUrl($url, $response['location']);
 
                     if ($url === null) {
                         return null;
@@ -55,14 +61,12 @@ class OgpMetadataFetcher
                     continue;
                 }
 
-                if (! $response->successful() || ! preg_match('#^(text/html|application/xhtml\+xml)\b#i', $response->header('Content-Type'))) {
+                if ($response['status'] < 200 || $response['status'] >= 300 || ! preg_match('#^(text/html|application/xhtml\+xml)\b#i', $response['type'])) {
                     return null;
                 }
 
-                return $this->parse($url, substr($response->body(), 0, self::MAX_BODY_BYTES));
+                return $this->parse($url, $response['body']);
             }
-        } catch (ConnectionException) {
-            return null;
         } catch (Throwable $exception) {
             report($exception);
         }
@@ -71,14 +75,19 @@ class OgpMetadataFetcher
     }
 
     /**
-     * Returns the address to connect to, or null when the URL is not a public http(s) URL.
+     * Returns the address to connect to, or null when the URL is not a public http(s) URL on a web port.
      */
     protected function resolvePublicAddress(string $url): ?string
     {
-        $parts = parse_url($url);
-        $host = Str::lower(trim((string) ($parts['host'] ?? ''), '[]'));
+        $parts = parse_url($url) ?: [];
+        $host = Str::lower(trim($parts['host'] ?? '', '[]'));
+        $scheme = $parts['scheme'] ?? null;
 
-        if (! in_array($parts['scheme'] ?? null, ['http', 'https'], true) || $host === '' || isset($parts['user']) || isset($parts['pass'])) {
+        if (! extension_loaded('curl') || ! in_array($scheme, ['http', 'https'], true) || $host === '' || isset($parts['user']) || isset($parts['pass'])) {
+            return null;
+        }
+
+        if (isset($parts['port']) && $parts['port'] !== ($scheme === 'https' ? 443 : 80)) {
             return null;
         }
 
@@ -93,12 +102,30 @@ class OgpMetadataFetcher
         }
 
         foreach ($addresses as $address) {
-            if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            if (! $this->isGloballyReachable($address)) {
                 return null;
             }
         }
 
         return $addresses[0];
+    }
+
+    private function isGloballyReachable(string $address): bool
+    {
+        if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_GLOBAL_RANGE) === false) {
+            return false;
+        }
+
+        $packed = inet_pton($address);
+
+        if ($packed === false || strlen($packed) !== 16) {
+            return true;
+        }
+
+        $prefix = substr($packed, 0, 12);
+
+        return $prefix !== "\x00\x64\xff\x9b".str_repeat("\0", 8)
+            && $prefix !== str_repeat("\0", 10)."\xff\xff";
     }
 
     /**
@@ -111,46 +138,69 @@ class OgpMetadataFetcher
         return array_values(array_filter(array_map(fn (array $record): ?string => $record['ip'] ?? $record['ipv6'] ?? null, $records)));
     }
 
-    private function request(string $url, string $address, float $seconds): Response
+    /**
+     * Sends one request pinned to the validated address. A page larger than the cap is cut off
+     * by aborting the transfer, and the part received so far is still used.
+     *
+     * @return array{status: int, type: string, location: ?string, body: string}|null
+     */
+    private function request(string $url, string $address, float $seconds): ?array
     {
         $parts = parse_url($url) ?: [];
         $host = trim($parts['host'] ?? '', '[]');
         $port = $parts['port'] ?? (($parts['scheme'] ?? '') === 'https' ? 443 : 80);
-        $options = ['sink' => new CappedStream(self::MAX_BODY_BYTES)];
+        $sink = new CappedStream(self::MAX_BODY_BYTES);
+        $received = null;
+        $options = [
+            'sink' => $sink,
+            'on_headers' => function (ResponseInterface $response) use (&$received): void {
+                $received = $response;
+            },
+            'proxy' => '',
+            'curl' => [],
+        ];
 
         if (filter_var($host, FILTER_VALIDATE_IP) === false) {
-            $options['curl'] = [CURLOPT_RESOLVE => ["{$host}:{$port}:{$address}"]];
+            $pinned = str_contains($address, ':') ? "[{$address}]" : $address;
+            $options['curl'][CURLOPT_RESOLVE] = ["{$host}:{$port}:{$pinned}"];
         }
 
-        return Http::connectTimeout(min(5, $seconds))->timeout($seconds)->withoutRedirecting()->withOptions($options)
-            ->withUserAgent('Mozilla/5.0 (compatible; InkRail-LinkCard/1.0)')
-            ->accept('text/html,application/xhtml+xml')
-            ->get($url);
+        try {
+            $response = Http::connectTimeout(min(5, $seconds))->timeout($seconds)->withoutRedirecting()->withOptions($options)
+                ->withUserAgent('Mozilla/5.0 (compatible; InkRail-LinkCard/1.0)')
+                ->accept('text/html,application/xhtml+xml')
+                ->get($url)->toPsrResponse();
+            $body = $sink->isFull() ? $sink->contents() : (string) $response->getBody();
+        } catch (ConnectionException) {
+            if ($received === null || ! $sink->isFull()) {
+                return null;
+            }
+
+            $response = $received;
+            $body = $sink->contents();
+        }
+
+        return [
+            'status' => $response->getStatusCode(),
+            'type' => $response->getHeaderLine('Content-Type'),
+            'location' => $response->getHeaderLine('Location') ?: null,
+            'body' => substr($body, 0, self::MAX_BODY_BYTES),
+        ];
     }
 
-    private function absoluteUrl(string $base, ?string $location): ?string
+    private function absoluteUrl(string $base, ?string $reference): ?string
     {
-        if ($location === null || $location === '') {
+        if ($reference === null || $reference === '') {
             return null;
         }
 
-        if (preg_match('#^https?://#i', $location)) {
-            return $location;
+        try {
+            $resolved = UriResolver::resolve(new Uri($base), new Uri($reference));
+        } catch (Throwable) {
+            return null;
         }
 
-        $parts = parse_url($base) ?: [];
-        $scheme = $parts['scheme'] ?? 'https';
-        $origin = $scheme.'://'.($parts['host'] ?? '').(isset($parts['port']) ? ':'.$parts['port'] : '');
-
-        if (str_starts_with($location, '//')) {
-            return $scheme.':'.$location;
-        }
-
-        if (str_starts_with($location, '/')) {
-            return $origin.$location;
-        }
-
-        return preg_match('#^[a-z][a-z0-9+.-]*:#i', $location) ? null : $origin.rtrim(dirname($parts['path'] ?? '/'), '/').'/'.$location;
+        return in_array($resolved->getScheme(), ['http', 'https'], true) ? (string) $resolved : null;
     }
 
     /**

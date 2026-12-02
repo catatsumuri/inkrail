@@ -7,7 +7,8 @@ use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
 
 /**
- * A response sink that keeps only the first bytes written, so an oversized page cannot exhaust memory.
+ * A response sink that accepts at most a fixed number of bytes. Once full it reports a short write,
+ * which makes cURL abort the transfer instead of downloading the rest of an oversized page.
  */
 class CappedStream implements StreamInterface
 {
@@ -24,13 +25,27 @@ class CappedStream implements StreamInterface
 
     public function write(string $string): int
     {
-        $room = max(0, $this->limit - $this->stored);
+        $room = $this->limit - $this->stored;
 
-        if ($room > 0) {
-            $this->stream->write(substr($string, 0, $room));
-            $this->stored += min($room, strlen($string));
+        if ($room <= 0) {
+            return 0;
         }
 
-        return strlen($string);
+        $this->stream->write(substr($string, 0, $room));
+        $this->stored += min($room, strlen($string));
+
+        return strlen($string) <= $room ? strlen($string) : $room;
+    }
+
+    public function isFull(): bool
+    {
+        return $this->stored >= $this->limit;
+    }
+
+    public function contents(): string
+    {
+        $this->stream->rewind();
+
+        return $this->stream->getContents();
     }
 }

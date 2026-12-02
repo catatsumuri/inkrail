@@ -20,6 +20,16 @@ test('it returns open graph metadata and resolves a relative image against the p
         ->assertOk()->assertExactJson(['title' => 'Card title', 'description' => 'Summary', 'image' => 'https://93.184.216.34/img/card.png']);
 });
 
+test('it allows explicit default ports and resolves image references per RFC 3986', function (string $page, string $image, string $expected) {
+    Http::fake(['*' => Http::response(ogpPage('<title>T</title><meta property="og:image" content="'.$image.'">'), 200, ['Content-Type' => 'text/html'])]);
+
+    $this->getJson(route('ogp', ['url' => $page]))->assertOk()->assertJsonPath('image', $expected);
+})->with([
+    'query only' => ['https://93.184.216.34:443/a/b?x=1', '?img=1', 'https://93.184.216.34/a/b?img=1'],
+    'protocol relative' => ['http://93.184.216.34:80/a/', '//cdn.example.test/p.png', 'http://cdn.example.test/p.png'],
+    'dot segments' => ['https://93.184.216.34/a/b/c', '../img/p.png', 'https://93.184.216.34/a/img/p.png'],
+]);
+
 test('it falls back to the title tag and meta description', function () {
     Http::fake(['*' => Http::response(ogpPage('<title>Plain title</title><meta name="description" content="Plain summary">'), 200, ['Content-Type' => 'text/html'])]);
 
@@ -47,6 +57,16 @@ test('it refuses non-public and malformed targets without sending a request', fu
     'cloud metadata' => 'http://169.254.169.254/latest/meta-data/',
     'ipv6 loopback' => 'http://[::1]/',
     'embedded credentials' => 'http://user:pass@93.184.216.34/',
+    'non-web port' => 'http://93.184.216.34:6379/',
+    'non-web port over https' => 'https://93.184.216.34:8443/',
+    'http on the https port' => 'http://93.184.216.34:443/',
+    'ipv4-mapped loopback' => 'http://[::ffff:127.0.0.1]/',
+    'ipv4-mapped private' => 'http://[::ffff:a00:1]/',
+    'nat64 prefix' => 'http://[64:ff9b::7f00:1]/',
+    '6to4 prefix' => 'http://[2002:7f00:1::]/',
+    'carrier-grade nat' => 'http://100.64.0.1/',
+    'benchmarking range' => 'http://198.18.0.1/',
+    'link-local ipv6' => 'http://[fe80::1]/',
 ]);
 
 test('it rejects missing, non-http and oversized urls', function (array $query) {
@@ -128,13 +148,12 @@ test('it is rate limited', function () {
     $this->getJson(route('ogp', ['url' => 'https://93.184.216.34/over']))->assertTooManyRequests();
 });
 
-test('the response sink keeps only the first bytes of an oversized body', function () {
+test('the response sink stops accepting bytes at its cap so the transfer is aborted', function () {
     $sink = new CappedStream(10);
 
-    expect($sink->write('0123456'))->toBe(7)->and($sink->write('789abcdef'))->toBe(9);
-    $sink->rewind();
-
-    expect($sink->getContents())->toBe('0123456789');
+    expect($sink->write('0123456'))->toBe(7)->and($sink->isFull())->toBeFalse()
+        ->and($sink->write('789abcdef'))->toBe(3)->and($sink->isFull())->toBeTrue()
+        ->and($sink->write('more'))->toBe(0)->and($sink->contents())->toBe('0123456789');
 });
 
 test('it still answers when the cache is unavailable', function () {
@@ -146,4 +165,16 @@ test('it still answers when the cache is unavailable', function () {
     $this->getJson(route('ogp', ['url' => 'https://93.184.216.34/']))->assertOk()->assertJsonPath('title', 'Cache down');
 
     Exceptions::assertReported(RuntimeException::class);
+});
+
+test('a request for a url that is already being fetched answers at once without fetching again', function () {
+    Http::fake();
+    $lock = Cache::lock('ogp:'.sha1('https://93.184.216.34/busy').':lock', 15);
+    $lock->get();
+
+    $this->getJson(route('ogp', ['url' => 'https://93.184.216.34/busy']))->assertNotFound();
+
+    Http::assertNothingSent();
+    $lock->release();
+    expect(Cache::has('ogp:'.sha1('https://93.184.216.34/busy')))->toBeFalse();
 });

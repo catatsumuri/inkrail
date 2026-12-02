@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Support\OgpMetadataFetcher;
+use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -21,13 +22,40 @@ class OgpController extends Controller
         $metadata = $this->remembered($key);
 
         if ($metadata === null) {
-            $metadata = $fetcher->fetch($url) ?: false;
-            $this->remember($key, $metadata);
+            $lock = $this->lock($key);
+
+            if ($lock === false) {
+                return response()->json(['message' => 'Metadata is being fetched.'], 404);
+            }
+
+            try {
+                $metadata = $fetcher->fetch($url) ?: false;
+                $this->remember($key, $metadata);
+            } finally {
+                $lock?->release();
+            }
         }
 
         return $metadata === false
             ? response()->json(['message' => 'Metadata unavailable.'], 404)
             : response()->json($metadata)->header('Cache-Control', 'public, max-age=3600');
+    }
+
+    /**
+     * Only one request per URL fetches at a time; the others answer at once and the card retries later.
+     * Returns false when another request holds the lock and null when locking itself is unavailable.
+     */
+    private function lock(string $key): Lock|false|null
+    {
+        try {
+            $lock = Cache::lock("{$key}:lock", 15);
+
+            return $lock->get() ? $lock : false;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return null;
+        }
     }
 
     /**
