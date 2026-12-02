@@ -3,7 +3,10 @@
 use App\Models\Article;
 use App\Models\ArticleReferrer;
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Schema;
 use Inertia\Testing\AssertableInertia as Assert;
 
 uses(RefreshDatabase::class);
@@ -137,4 +140,17 @@ test('deleting an article removes its referrer rows', function () {
     $article->delete();
 
     expect(ArticleReferrer::count())->toBe(0);
+});
+
+test('a tracking failure is reported but the article is still shown, uncounted and without a cookie', function () {
+    Exceptions::fake();
+    $article = publishedArticle();
+    Schema::drop('article_referrers');
+
+    $response = $this->withHeaders(['Referer' => 'https://news.example.com/'])
+        ->get(route('public.articles.show', $article->slug))->assertOk();
+
+    Exceptions::assertReported(QueryException::class);
+    $response->assertCookieMissing('article_viewed_'.$article->id);
+    expect($article->fresh()->page_views)->toBe(0);
 });

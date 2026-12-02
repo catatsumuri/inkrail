@@ -7,6 +7,8 @@ use App\Models\ArticleReferrer;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cookie;
+use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Counts reads of published articles and the hosts readers arrive from.
@@ -23,16 +25,26 @@ class ArticleViewTracker
         'slackbot', 'discordbot', 'linkedinbot', 'embedly', 'curl', 'wget',
     ];
 
+    /**
+     * Analytics must never break reading: a failure is reported and the view
+     * is dropped (no cookie is set, so the next visit is counted instead).
+     */
     public function track(Request $request, Article $article): void
     {
-        if (! $this->shouldCount($request, $article)) {
-            return;
+        try {
+            if (! $this->shouldCount($request, $article)) {
+                return;
+            }
+
+            DB::transaction(function () use ($request, $article): void {
+                Article::query()->whereKey($article->id)->toBase()->increment('page_views');
+                $this->recordReferrer($request, $article);
+            });
+
+            Cookie::queue(self::COOKIE_PREFIX.$article->id, '1', self::WINDOW_MINUTES);
+        } catch (Throwable $exception) {
+            report($exception);
         }
-
-        Article::query()->whereKey($article->id)->toBase()->increment('page_views');
-        $this->recordReferrer($request, $article);
-
-        Cookie::queue(self::COOKIE_PREFIX.$article->id, '1', self::WINDOW_MINUTES);
     }
 
     public function shouldCount(Request $request, Article $article): bool
