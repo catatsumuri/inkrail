@@ -8,6 +8,7 @@ import { lang } from '@erag/lang-sync-inertia/react';
 import { Pencil } from 'lucide-react';
 import { useMemo, type ComponentType, type ReactNode } from 'react';
 import type { Components } from 'react-markdown';
+import { ogp } from '@/routes';
 
 export type EditHeadingPayload = { level: 2 | 3; text: string; id: string };
 
@@ -74,6 +75,7 @@ export default function ArticleContent({
         <InkstreamMarkdown
             className="min-w-0"
             syntax={syntax}
+            ogpEndpoint={ogp.url()}
             components={components}
         >
             {content}

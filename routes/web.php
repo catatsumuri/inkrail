@@ -11,6 +11,7 @@ use App\Http\Controllers\DeleteNotificationController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarkNotificationAsReadController;
+use App\Http\Controllers\OgpController;
 use App\Http\Controllers\PublicArticleController;
 use App\Http\Controllers\SandboxController;
 use App\Http\Controllers\SandboxImportController;
@@ -30,6 +31,8 @@ Route::post('locale', LocaleController::class)->name('locale.update');
 Route::get('images/{path}', [ArticleImageController::class, 'show'])
     ->where('path', '.+\.(png|jpg|jpeg|gif|webp)')
     ->name('images.show');
+
+Route::get('ogp', OgpController::class)->middleware('throttle:60,1')->name('ogp');
 
 Route::get('rss.xml', ArticleFeedController::class)->name('public.articles.feed');
 
