@@ -56,10 +56,15 @@ import { useClipboard } from '@/hooks/use-clipboard';
 export default function Show({
     article,
     canPushToZenn,
+    stats,
     githubSourceDeletion,
 }: {
     article: Article;
     canPushToZenn: boolean;
+    stats: {
+        page_views: number;
+        referrers: { host: string; count: number }[];
+    };
     githubSourceDeletion: {
         repository: string;
         branch: string;
@@ -628,6 +633,42 @@ export default function Show({
                                     'This draft is only visible to you. Publish it to share its URL.',
                                 )}
                             </p>
+                        )}
+                        {article.publication_status === 'published' && (
+                            <section
+                                aria-label={__('Views')}
+                                className="space-y-2 text-sm"
+                            >
+                                <p>
+                                    <span className="font-medium tabular-nums">
+                                        {stats.page_views.toLocaleString()}
+                                    </span>{' '}
+                                    <span className="text-muted-foreground">
+                                        {__('views')}
+                                    </span>
+                                </p>
+                                {stats.referrers.length > 0 ? (
+                                    <ul className="space-y-1 text-muted-foreground">
+                                        {stats.referrers.map((referrer) => (
+                                            <li
+                                                key={referrer.host}
+                                                className="flex justify-between gap-4"
+                                            >
+                                                <span className="truncate">
+                                                    {referrer.host}
+                                                </span>
+                                                <span className="tabular-nums">
+                                                    {referrer.count.toLocaleString()}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p className="text-muted-foreground">
+                                        {__('No referrer data yet.')}
+                                    </p>
+                                )}
+                            </section>
                         )}
                     </header>
                     <div className="pt-8">

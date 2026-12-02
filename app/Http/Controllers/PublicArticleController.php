@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Article;
+use App\Support\ArticleViewTracker;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -39,6 +40,7 @@ class PublicArticleController extends Controller
     public function show(Request $request, Article $article): Response
     {
         $forcedLocale = $this->preparePublicArticle($request, $article);
+        app(ArticleViewTracker::class)->track($request, $article);
 
         return Inertia::render('articles/public-show', [
             'social' => $this->socialMetadata(

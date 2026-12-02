@@ -28,6 +28,7 @@ use Illuminate\Support\Str;
  * @property CarbonImmutable|null $published_at
  * @property bool $is_published
  * @property int $edit_version
+ * @property int $page_views
  * @property string $sync_id
  * @property string|null $zenn_repository
  * @property string|null $zenn_branch
@@ -62,6 +63,12 @@ class Article extends Model
     public function allTranslations(): HasMany
     {
         return $this->hasMany(ArticleTranslation::class)->withTrashed();
+    }
+
+    /** @return HasMany<ArticleReferrer, $this> */
+    public function referrers(): HasMany
+    {
+        return $this->hasMany(ArticleReferrer::class);
     }
 
     /** @return HasOne<ArticleTranslationReview, $this> */
