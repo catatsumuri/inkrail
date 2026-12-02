@@ -16,6 +16,7 @@ import {
     CloudUpload,
     ExternalLink,
     Link2,
+    PackageOpen,
     Pencil,
     Trash2,
 } from 'lucide-react';
@@ -31,6 +32,7 @@ import {
     index,
     show,
 } from '@/actions/App/Http/Controllers/ArticleController';
+import ArticlePackageController from '@/actions/App/Http/Controllers/ArticlePackageController';
 import ZennPushController from '@/actions/App/Http/Controllers/ZennPushController';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -406,6 +408,25 @@ export default function Show({
                                 </DialogContent>
                             </Dialog>
                         )}
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Button asChild variant="ghost" size="icon">
+                                    <a
+                                        href={ArticlePackageController.export.url(
+                                            article.id,
+                                        )}
+                                        aria-label={__(
+                                            'Export article package',
+                                        )}
+                                    >
+                                        <PackageOpen aria-hidden="true" />
+                                    </a>
+                                </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                {__('Export article package')}
+                            </TooltipContent>
+                        </Tooltip>
                         <Tooltip>
                             <TooltipTrigger asChild>
                                 <Button asChild variant="ghost" size="icon">

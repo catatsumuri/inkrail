@@ -3,15 +3,10 @@
 namespace App\Actions\Backup;
 
 use App\Actions\Zenn\WithZennSyncLock;
-use App\Models\ArticleImage;
 use App\Models\User;
-use App\Support\JpegSanitizer;
-use App\Support\RepositoryImageStore;
 use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
-use InvalidArgumentException;
 use JsonException;
 use RuntimeException;
 use ZipArchive;
@@ -25,7 +20,7 @@ use ZipArchive;
  */
 class RestoreArticleBackup
 {
-    public function __construct(private WithZennSyncLock $withSyncLock, private JpegSanitizer $jpegs) {}
+    public function __construct(private WithZennSyncLock $withSyncLock, private ArchiveImages $archiveImages, private StoreArticleHistory $storeHistory) {}
 
     /**
      * @return array{articles: int, created: int, updated: int, namespaces: int, images: int, skipped_github_sources: int}
@@ -55,8 +50,8 @@ class RestoreArticleBackup
             $users = User::query()->whereNotNull('username')->pluck('id', 'username');
             $resolveUser = fn (?string $username): int => $users->get($username, $fallbackUser->id);
 
-            $images = $this->verifiedImages($zip, $data['images'] ?? []);
-            $repositoryImages = $this->verifiedRepositoryImages($zip, $data['repository_images'] ?? []);
+            $images = $this->archiveImages->verified($zip, $data['images'] ?? []);
+            $repositoryImages = $this->archiveImages->verifiedRepository($zip, $data['repository_images'] ?? []);
             $writtenImages = [];
 
             try {
@@ -72,7 +67,7 @@ class RestoreArticleBackup
                                 $this->assertNoConflicts($article, $existingId);
                                 $this->assertSourceCanBeRestored($article, $existingId, $restoreSources);
                             }
-                            $this->assertRepositoryImagesDoNotConflict($repositoryImages);
+                            $this->archiveImages->assertRepositoryDoNotConflict($repositoryImages);
                             $namespaceIds = $this->restoreNamespaces($data['namespaces'] ?? []);
                             $counts = ['articles' => 0, 'created' => 0, 'updated' => 0, 'skipped_github_sources' => 0];
 
@@ -84,7 +79,7 @@ class RestoreArticleBackup
                                 $this->assertSourceCanBeRestored($article, $existingId, $restoreSources);
 
                                 $articleId = $this->storeArticle($article, $existingId, $namespaceIds, $resolveUser, $restoreSources);
-                                $this->storeHistory($articleId, $article, fn (?string $username): ?int => $users->get($username));
+                                ($this->storeHistory)($articleId, $article, fn (?string $username): ?int => $users->get($username));
 
                                 $counts['articles']++;
                                 $counts[$existingId === null ? 'created' : 'updated']++;
@@ -93,8 +88,8 @@ class RestoreArticleBackup
                                 }
                             }
 
-                            $imageCount = $this->restoreImages($zip, $images, $resolveUser, $writtenImages, $check);
-                            $this->restoreRepositoryImages($zip, $repositoryImages, $writtenImages, $check);
+                            $imageCount = $this->archiveImages->restore($zip, $images, $resolveUser, $writtenImages, $check);
+                            $this->archiveImages->restoreRepository($zip, $repositoryImages, $writtenImages, $check);
                             $check();
 
                             return [
@@ -104,7 +99,7 @@ class RestoreArticleBackup
                             ];
                         });
                     } catch (\Throwable $exception) {
-                        $this->discardWrittenImages($writtenImages);
+                        $this->archiveImages->discard($writtenImages);
 
                         throw $exception;
                     }
@@ -146,6 +141,9 @@ class RestoreArticleBackup
 
         if (($manifest['format'] ?? null) !== CreateArticleBackup::FORMAT) {
             throw new RuntimeException('Unsupported backup format. Create a new backup with the current version of InkRail.');
+        }
+        if (($manifest['scope'] ?? 'all') !== 'all') {
+            throw new RuntimeException('This archive is a single-article package, not a full backup.');
         }
         if (! is_string($manifest['source_id'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $manifest['source_id']) !== 1) {
             throw new RuntimeException('The backup archive is missing its source environment identifier.');
@@ -274,71 +272,6 @@ class RestoreArticleBackup
     }
 
     /**
-     * @param  list<array<string, mixed>>  $images
-     * @return list<array<string, mixed>>
-     */
-    private function verifiedRepositoryImages(ZipArchive $zip, array $images): array
-    {
-        $seen = [];
-        foreach ($images as $image) {
-            $path = $image['path'] ?? null;
-            if (! is_string($path) || ! RepositoryImageStore::isValidPath($path) || isset($seen[$path])
-                || ! is_string($image['sha256'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $image['sha256']) !== 1) {
-                throw new RuntimeException('The backup archive contains an invalid repository image path or checksum.');
-            }
-            $seen[$path] = true;
-            $stat = $zip->statName(CreateArticleBackup::REPOSITORY_FILES_DIRECTORY.$path);
-            if ($stat === false || $stat['size'] > RepositoryImageStore::MAX_BYTES) {
-                throw new RuntimeException("The backup archive is missing the repository image file {$path}, or it is too large.");
-            }
-            $bytes = $zip->getFromName(CreateArticleBackup::REPOSITORY_FILES_DIRECTORY.$path);
-            $this->assertImageSafe((string) $bytes, $path);
-            $mime = ['png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif', 'webp' => 'image/webp'][pathinfo($path, PATHINFO_EXTENSION)];
-            $info = is_string($bytes) ? @getimagesizefromstring($bytes) : false;
-            if ($info === false || $info['mime'] !== $mime || ! hash_equals($image['sha256'], hash('sha256', $bytes)) || strlen($bytes) !== ($image['size'] ?? null)) {
-                throw new RuntimeException("The repository image file {$path} in the backup archive is damaged.");
-            }
-        }
-
-        return $images;
-    }
-
-    /** @param list<array<string, mixed>> $images */
-    private function assertRepositoryImagesDoNotConflict(array $images): void
-    {
-        $disk = Storage::disk(ArticleImage::disk());
-        foreach ($images as $image) {
-            $storagePath = RepositoryImageStore::DIRECTORY.'/'.$image['path'];
-            if ($disk->exists($storagePath) && ! hash_equals($image['sha256'], hash('sha256', $disk->get($storagePath)))) {
-                throw new RuntimeException("Repository image \"{$image['path']}\" already exists with different content; nothing was restored.");
-            }
-        }
-    }
-
-    /**
-     * @param  list<array<string, mixed>>  $images
-     * @param  list<string>  $written
-     */
-    private function restoreRepositoryImages(ZipArchive $zip, array $images, array &$written, Closure $check): void
-    {
-        $disk = Storage::disk(ArticleImage::disk());
-        foreach ($images as $image) {
-            $check();
-            $path = RepositoryImageStore::DIRECTORY.'/'.$image['path'];
-            if (! $disk->exists($path)) {
-                $bytes = $zip->getFromName(CreateArticleBackup::REPOSITORY_FILES_DIRECTORY.$image['path']);
-                if ($bytes === false) {
-                    throw new RuntimeException('A repository image file could not be read from the backup.');
-                }
-                $written[] = $path;
-                if (! $disk->put($path, $bytes)) {
-                    throw new RuntimeException('A repository image file could not be restored.');
-                }
-            }
-        }
-    }
-
-    /**
      * @param  array<string, mixed>  $article
      * @param  array<string, int>  $namespaceIds
      * @param  callable(?string): int  $resolveUser
@@ -380,159 +313,5 @@ class RestoreArticleBackup
         }
 
         return $existingId;
-    }
-
-    /**
-     * Replaces the article's translations, revisions and reviews. The query
-     * builder is used on purpose: model events would record new revisions.
-     *
-     * @param  array<string, mixed>  $article
-     * @param  callable(?string): ?int  $findUser
-     */
-    private function storeHistory(int $articleId, array $article, callable $findUser): void
-    {
-        DB::table('article_translation_reviews')->where('article_id', $articleId)->delete();
-        DB::table('article_translations')->where('article_id', $articleId)->delete();
-        DB::table('article_revisions')->where('article_id', $articleId)->delete();
-
-        $revisionIds = [];
-
-        foreach ($article['revisions'] as $revision) {
-            $revisionIds[$revision['id']] = DB::table('article_revisions')->insertGetId([
-                'article_id' => $articleId,
-                'locale' => $revision['locale'],
-                'title' => $revision['title'],
-                'content' => $revision['content'],
-                'is_deleted' => $revision['is_deleted'],
-                'user_id' => $findUser($revision['user']),
-                'restored_from_id' => $revisionIds[$revision['restored_from_id']] ?? null,
-                'created_at' => $revision['created_at'],
-            ]);
-        }
-
-        foreach ($article['translations'] as $translation) {
-            DB::table('article_translations')->insert([
-                'article_id' => $articleId,
-                'locale' => $translation['locale'],
-                'title' => $translation['title'],
-                'content' => $translation['content'],
-                'current_revision_id' => $revisionIds[$translation['current_revision_id']] ?? null,
-                'created_at' => $translation['created_at'],
-                'updated_at' => $translation['updated_at'],
-                'deleted_at' => $translation['deleted_at'],
-            ]);
-        }
-
-        foreach ($article['reviews'] as $review) {
-            if (! isset($revisionIds[$review['en_revision_id']], $revisionIds[$review['ja_revision_id']])) {
-                continue;
-            }
-
-            DB::table('article_translation_reviews')->insert([
-                'article_id' => $articleId,
-                'en_revision_id' => $revisionIds[$review['en_revision_id']],
-                'ja_revision_id' => $revisionIds[$review['ja_revision_id']],
-                'user_id' => $findUser($review['user']),
-                'created_at' => $review['created_at'],
-            ]);
-        }
-    }
-
-    /**
-     * Check every image in the archive before anything is written: the path
-     * must be a content-hash name, the file must be present, and its bytes
-     * must hash to that name. A damaged archive therefore fails up front
-     * instead of half way through the restore.
-     *
-     * @param  list<array<string, mixed>>  $images
-     * @return list<array<string, mixed>>
-     */
-    private function verifiedImages(ZipArchive $zip, array $images): array
-    {
-        foreach ($images as $image) {
-            $imagePath = (string) $image['path'];
-
-            if (preg_match('/\A([0-9a-f]{64})\.(png|jpg|gif|webp)\z/', $imagePath, $matches) !== 1) {
-                throw new RuntimeException('The backup archive contains an invalid image path.');
-            }
-
-            $stream = $zip->getStream(CreateArticleBackup::FILES_DIRECTORY.$imagePath);
-
-            if (! is_resource($stream)) {
-                throw new RuntimeException("The backup archive is missing the image file {$imagePath}.");
-            }
-
-            $bytes = stream_get_contents($stream);
-            fclose($stream);
-            if ($bytes === false) {
-                throw new RuntimeException("The image file {$imagePath} could not be read.");
-            }
-            $this->assertImageSafe($bytes, $imagePath);
-
-            if (! hash_equals($matches[1], hash('sha256', $bytes))) {
-                throw new RuntimeException("The image file {$imagePath} in the backup archive is damaged.");
-            }
-        }
-
-        return $images;
-    }
-
-    /**
-     * Image files are named after their content, so an existing file is already
-     * the right one and is never overwritten. Newly written paths are collected
-     * so a failed restore can remove them again.
-     *
-     * @param  list<array<string, mixed>>  $images
-     * @param  callable(?string): int  $resolveUser
-     * @param  list<string>  $written
-     */
-    private function restoreImages(ZipArchive $zip, array $images, callable $resolveUser, array &$written, Closure $check): int
-    {
-        $disk = Storage::disk(ArticleImage::disk());
-
-        foreach ($images as $image) {
-            $check();
-            $imagePath = ArticleImage::DIRECTORY.'/'.$image['path'];
-
-            if (! $disk->exists($imagePath)) {
-                $written[] = $imagePath;
-                if (! $disk->put($imagePath, (string) $zip->getFromName(CreateArticleBackup::FILES_DIRECTORY.$image['path']))) {
-                    throw new RuntimeException('An image file could not be restored.');
-                }
-            }
-
-            DB::table('article_images')->updateOrInsert(['path' => $image['path']], [
-                'user_id' => $resolveUser($image['owner']),
-                'mime' => $image['mime'],
-                'size' => $image['size'],
-                'created_at' => $image['created_at'],
-                'updated_at' => $image['updated_at'],
-            ]);
-        }
-
-        return count($images);
-    }
-
-    /**
-     * @param  list<string>  $paths
-     */
-    private function discardWrittenImages(array $paths): void
-    {
-        foreach ($paths as $path) {
-            Storage::disk(ArticleImage::disk())->delete($path);
-        }
-    }
-
-    private function assertImageSafe(string $bytes, string $path): void
-    {
-        $info = @getimagesizefromstring($bytes);
-        if (($info['mime'] ?? null) !== 'image/jpeg' && ! str_starts_with($bytes, "\xff\xd8")) {
-            return;
-        }
-        try {
-            $this->jpegs->assertSafe($bytes);
-        } catch (InvalidArgumentException $exception) {
-            throw new RuntimeException("JPEG {$path} contains EXIF or cannot be safely verified; nothing was restored.", previous: $exception);
-        }
     }
 }

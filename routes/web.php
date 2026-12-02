@@ -6,6 +6,7 @@ use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\ArticleFeedController;
 use App\Http\Controllers\ArticleHistoryController;
 use App\Http\Controllers\ArticleImageController;
+use App\Http\Controllers\ArticlePackageController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeleteNotificationController;
 use App\Http\Controllers\HomeController;
@@ -60,6 +61,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('articles/{article}/translations/{translationLocale}', [ArticleHistoryController::class, 'destroy'])->name('articles.translations.destroy');
     Route::post('article-images', [ArticleImageController::class, 'store'])->middleware('throttle:30,1')->name('article-images.store');
     Route::post('articles/{article}/zenn', ZennPushController::class)->name('articles.zenn.push');
+    Route::post('articles/import', [ArticlePackageController::class, 'import'])->middleware('throttle:10,1')->name('articles.package.import');
+    Route::get('articles/{article}/package', [ArticlePackageController::class, 'export'])->middleware('throttle:30,1')->name('articles.package.export');
     Route::resource('articles', ArticleController::class);
 
     Route::get('dashboard', DashboardController::class)->withoutMiddleware('verified')->name('dashboard');

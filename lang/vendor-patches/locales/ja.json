@@ -396,5 +396,22 @@
     "Published articles and imported images are public in InkRail. This operation does not write to GitHub.": "公開済みの記事と取り込んだ画像はInkRailでも公開されます。この操作でGitHubへの書き込みは行いません。",
     "An API token was created for your account": "アカウントのAPIトークンが作成されました",
     "An API token named :name was created for your account. Permissions: :abilities. Expires: :expiration.": "アカウントに「:name」というAPIトークンが作成されました。権限: :abilities。有効期限: :expiration。",
-    "If you do not recognize this token, review your API tokens and revoke it immediately.": "このトークンに心当たりがない場合は、APIトークンの設定を確認し、すぐに失効させてください。"
+    "If you do not recognize this token, review your API tokens and revoke it immediately.": "このトークンに心当たりがない場合は、APIトークンの設定を確認し、すぐに失効させてください。",
+    "Import article": "記事をインポート",
+    "Import an article package": "記事パッケージをインポート",
+    "Adds the article in the package, with its history and images, as a new article owned by you. An article that already exists here, or whose slug is already used, is never changed: the import is rejected instead.": "パッケージ内の記事を、履歴と画像ごと、あなたの新しい記事として追加します。同じ記事がすでにある場合や slug が使われている場合は、既存の記事を変更せずインポートを拒否します。",
+    "Article package file": "記事パッケージのファイル",
+    "The package must be 100 MiB or smaller.": "パッケージは100 MiB以下にしてください。",
+    "Export article package": "記事パッケージをエクスポート",
+    "The file is not a valid InkRail article package.": "InkRailの記事パッケージではありません。",
+    "The article package has too many files.": "記事パッケージのファイル数が多すぎます。",
+    "The article package contains an unexpected file.": "記事パッケージに想定外のファイルが含まれています。",
+    "The article package is too large.": "記事パッケージが大きすぎます。",
+    "This article already exists here, or its slug is used by another article. Nothing was imported.": "この記事はすでに存在するか、slug が別の記事で使われています。何もインポートしませんでした。",
+    "This article already exists here. Nothing was imported.": "この記事はすでに存在します。何もインポートしませんでした。",
+    "The slug \":slug\" is already used by another article. Nothing was imported.": "slug「:slug」は別の記事で使われています。何もインポートしませんでした。",
+    "This installation has no Sandbox namespace to import the document into.": "インポート先のSandbox名前空間がありません。",
+    "The article package could not be created.": "記事パッケージを作成できませんでした。",
+    "The article package could not be imported.": "記事パッケージをインポートできませんでした。",
+    "Article imported.": "記事をインポートしました。"
 }
