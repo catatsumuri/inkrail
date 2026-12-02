@@ -330,3 +330,83 @@ test('an oversized or crowded archive is rejected', function () {
 
     importPackage($this->owner, $path)->assertSessionHasErrors(['package' => 'The article package has too many files.']);
 });
+
+function packageWithImage(User $owner): array
+{
+    $bytes = pngBytes();
+    $name = hash('sha256', $bytes).'.png';
+    Storage::disk('package-images')->put('article-images/'.$name, $bytes);
+    ArticleImage::factory()->create(['user_id' => $owner->id, 'path' => $name, 'size' => strlen($bytes)]);
+    $article = ownedArticle($owner);
+    $article->replaceTranslations(['en' => ['title' => 'With image', 'content' => "![x](/images/{$name})"]]);
+    $path = packageOf($article->fresh());
+    Article::query()->delete();
+
+    return [$path, $name, $bytes];
+}
+
+test('importing never changes an image that already exists', function () {
+    [$path, $name] = packageWithImage($this->owner);
+    $original = ArticleImage::query()->where('path', $name)->sole();
+    $original->forceFill(['updated_at' => '2020-01-01 00:00:00'])->saveQuietly();
+    $importer = User::factory()->withUsername('importer')->create();
+
+    importPackage($importer, $path)->assertRedirect();
+
+    $image = ArticleImage::query()->where('path', $name)->sole();
+    expect($image->user_id)->toBe($this->owner->id)
+        ->and($image->updated_at->toDateTimeString())->toBe('2020-01-01 00:00:00');
+});
+
+test('an image that disagrees with its declared type, size or extension is rejected', function (Closure $mutate) {
+    [$path, $name, $bytes] = packageWithImage($this->owner);
+    $path = $mutate($path, $name, $bytes);
+    ArticleImage::query()->delete();
+
+    importPackage($this->owner, $path)->assertSessionHasErrors('package');
+
+    expect(Article::count())->toBe(0);
+})->with([
+    'declared mime' => [fn (string $path) => editedData($path, function (array &$data): void {
+        $data['images'][0]['mime'] = 'image/jpeg';
+    })],
+    'declared size' => [fn (string $path) => editedData($path, function (array &$data): void {
+        $data['images'][0]['size'] = 1;
+    })],
+    'extension' => [fn (string $path, string $name, string $bytes) => editedPackage($path, function (ZipArchive $zip) use ($name, $bytes): void {
+        $renamed = str_replace('.png', '.jpg', $name);
+        $zip->addFromString('_files/'.$renamed, $bytes);
+        $data = json_decode($zip->getFromName('data.json'), true);
+        $data['images'][0]['path'] = $renamed;
+        $zip->addFromString('data.json', json_encode($data));
+    })],
+]);
+
+test('an oversized data file is rejected', function () {
+    $path = editedPackage(packageOf(ownedArticle($this->owner)), fn (ZipArchive $zip) => $zip->addFromString('data.json', str_repeat(' ', 10_485_761)));
+    Article::query()->delete();
+
+    importPackage($this->owner, $path)->assertSessionHasErrors(['package' => 'The article package is too large.']);
+});
+
+test('revision authors named in a package are not matched to local users', function () {
+    $path = editedData(packageOf(ownedArticle($this->owner)), function (array &$data): void {
+        $data['articles'][0]['revisions'][0]['user'] = 'owner';
+    });
+    Article::query()->delete();
+
+    importPackage(User::factory()->withUsername('importer')->create(), $path)->assertRedirect();
+
+    expect(DB::table('article_revisions')->whereNotNull('user_id')->count())->toBe(0);
+});
+
+test('a package carries no usernames for revisions', function () {
+    $article = ownedArticle($this->owner);
+    DB::table('article_revisions')->where('article_id', $article->id)->update(['user_id' => $this->owner->id]);
+
+    $zip = new ZipArchive;
+    $zip->open(packageOf($article));
+    $revisions = json_decode($zip->getFromName('data.json'), true)['articles'][0]['revisions'];
+
+    expect(array_filter(array_column($revisions, 'user')))->toBe([]);
+});

@@ -25,13 +25,18 @@ class CreateArticlePackage
      */
     public function __invoke(Article $article, string $path): array
     {
-        $row = DB::table('articles')->where('id', $article->id)->first() ?? throw new RuntimeException('Article not found.');
         $sandbox = $article->isSandbox();
 
-        $data = ($this->serializeArticle)($row, DB::table('users')->pluck('username', 'id'), DB::table('article_namespaces')->pluck('slug', 'id'));
+        $data = DB::transaction(function () use ($article): array {
+            $row = DB::table('articles')->where('id', $article->id)->first() ?? throw new RuntimeException('Article not found.');
+
+            return ($this->serializeArticle)($row, DB::table('users')->pluck('username', 'id'), DB::table('article_namespaces')->pluck('slug', 'id'));
+        });
         $data = [
             ...$data,
             'owner' => null,
+            'revisions' => array_map(fn (array $revision): array => [...$revision, 'user' => null], $data['revisions']),
+            'reviews' => array_map(fn (array $review): array => [...$review, 'user' => null], $data['reviews']),
             'namespace' => $sandbox ? 'sandbox' : null,
             'github_source' => null,
             'zenn_repository' => null,

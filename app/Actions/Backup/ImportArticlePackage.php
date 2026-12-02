@@ -27,6 +27,10 @@ class ImportArticlePackage
 
     public const MAX_UNCOMPRESSED_BYTES = 104_857_600;
 
+    public const MAX_MANIFEST_BYTES = 65_536;
+
+    public const MAX_DATA_BYTES = 10_485_760;
+
     public function __construct(private ArchiveImages $archiveImages, private StoreArticleHistory $storeHistory) {}
 
     public function __invoke(string $path, User $user): Article
@@ -44,16 +48,14 @@ class ImportArticlePackage
             $this->assertManifest($this->readJson($zip, CreateArticleBackup::MANIFEST_FILE));
             $data = $this->readJson($zip, CreateArticleBackup::DATA_FILE);
             $article = $this->validated($data);
-            $images = $this->archiveImages->verified($zip, $data['images'] ?? []);
-
-            $users = User::query()->whereNotNull('username')->pluck('id', 'username');
+            $images = $this->archiveImages->verified($zip, $data['images'] ?? [], strict: true);
 
             try {
-                return DB::transaction(function () use ($zip, $article, $images, $user, $users, &$written): Article {
+                return DB::transaction(function () use ($zip, $article, $images, $user, &$written): Article {
                     $this->assertNoCollision($article);
                     $id = $this->insert($article, $user);
-                    ($this->storeHistory)($id, $article, fn (?string $username): ?int => $users->get($username));
-                    $this->archiveImages->restore($zip, $images, fn (?string $username): int => $user->id, $written, fn () => null);
+                    ($this->storeHistory)($id, $article, fn (): ?int => null);
+                    $this->archiveImages->restore($zip, $images, fn (?string $username): int => $user->id, $written, fn () => null, preserveExisting: true);
 
                     return Article::query()->findOrFail($id);
                 });
@@ -88,7 +90,18 @@ class ImportArticlePackage
                 throw new ArticlePackageRejected(__('The article package contains an unexpected file.'));
             }
 
-            $total += (int) ($stat['size'] ?? 0);
+            $size = (int) ($stat['size'] ?? 0);
+            $limit = match ($name) {
+                CreateArticleBackup::MANIFEST_FILE => self::MAX_MANIFEST_BYTES,
+                CreateArticleBackup::DATA_FILE => self::MAX_DATA_BYTES,
+                default => ArchiveImages::MAX_IMAGE_BYTES,
+            };
+
+            if ($size > $limit) {
+                throw new ArticlePackageRejected(__('The article package is too large.'));
+            }
+
+            $total += $size;
         }
 
         if ($total > self::MAX_UNCOMPRESSED_BYTES) {
@@ -99,7 +112,7 @@ class ImportArticlePackage
     /** @return array<string, mixed> */
     private function readJson(ZipArchive $zip, string $name): array
     {
-        $raw = $zip->getFromName($name);
+        $raw = $zip->getFromName($name, $name === CreateArticleBackup::MANIFEST_FILE ? self::MAX_MANIFEST_BYTES : self::MAX_DATA_BYTES);
 
         try {
             $decoded = $raw === false ? null : json_decode($raw, true, 64, JSON_THROW_ON_ERROR);

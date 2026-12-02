@@ -2,6 +2,7 @@
 
 namespace App\Actions\Backup;
 
+use App\Actions\StoreArticleImage;
 use App\Models\ArticleImage;
 use App\Support\JpegSanitizer;
 use App\Support\RepositoryImageStore;
@@ -18,6 +19,10 @@ use ZipArchive;
  */
 class ArchiveImages
 {
+    public const MAX_IMAGE_BYTES = 5_242_880;
+
+    public const MAX_IMAGE_DIMENSION = 8000;
+
     public function __construct(private JpegSanitizer $jpegs) {}
 
     /**
@@ -29,7 +34,7 @@ class ArchiveImages
      * @param  list<array<string, mixed>>  $images
      * @return list<array<string, mixed>>
      */
-    public function verified(ZipArchive $zip, array $images): array
+    public function verified(ZipArchive $zip, array $images, bool $strict = false): array
     {
         foreach ($images as $image) {
             $imagePath = (string) $image['path'];
@@ -54,9 +59,32 @@ class ArchiveImages
             if (! hash_equals($matches[1], hash('sha256', $bytes))) {
                 throw new RuntimeException("The image file {$imagePath} in the backup archive is damaged.");
             }
+
+            if ($strict) {
+                $this->assertMatchesDeclaration($bytes, $imagePath, $matches[2], $image);
+            }
         }
 
         return $images;
+    }
+
+    /**
+     * Holds archive images to the limits of a normal upload: the real MIME type
+     * must agree with the file extension and the declared metadata, and size and
+     * dimensions must stay within what the upload endpoint accepts.
+     *
+     * @param  array<string, mixed>  $image
+     */
+    private function assertMatchesDeclaration(string $bytes, string $path, string $extension, array $image): void
+    {
+        $info = @getimagesizefromstring($bytes);
+        $mime = $info === false ? null : $info['mime'];
+
+        if ($mime === null || (StoreArticleImage::EXTENSIONS[$mime] ?? null) !== $extension
+            || ($image['mime'] ?? null) !== $mime || ($image['size'] ?? null) !== strlen($bytes)
+            || strlen($bytes) > self::MAX_IMAGE_BYTES || max($info[0], $info[1]) > self::MAX_IMAGE_DIMENSION) {
+            throw new RuntimeException("The image file {$path} does not match its type, size or declared metadata.");
+        }
     }
 
     /**
@@ -133,7 +161,7 @@ class ArchiveImages
      * @param  callable(?string): int  $resolveUser
      * @param  list<string>  $written
      */
-    public function restore(ZipArchive $zip, array $images, callable $resolveUser, array &$written, Closure $check): int
+    public function restore(ZipArchive $zip, array $images, callable $resolveUser, array &$written, Closure $check, bool $preserveExisting = false): int
     {
         $disk = Storage::disk(ArticleImage::disk());
 
@@ -148,13 +176,19 @@ class ArchiveImages
                 }
             }
 
-            DB::table('article_images')->updateOrInsert(['path' => $image['path']], [
+            $values = [
                 'user_id' => $resolveUser($image['owner']),
                 'mime' => $image['mime'],
                 'size' => $image['size'],
                 'created_at' => $image['created_at'],
                 'updated_at' => $image['updated_at'],
-            ]);
+            ];
+
+            if ($preserveExisting) {
+                DB::table('article_images')->insertOrIgnore(['path' => $image['path'], ...$values]);
+            } else {
+                DB::table('article_images')->updateOrInsert(['path' => $image['path']], $values);
+            }
         }
 
         return count($images);
