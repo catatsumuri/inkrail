@@ -413,5 +413,6 @@
     "This installation has no Sandbox namespace to import the document into.": "インポート先のSandbox名前空間がありません。",
     "The article package could not be created.": "記事パッケージを作成できませんでした。",
     "The article package could not be imported.": "記事パッケージをインポートできませんでした。",
-    "Article imported.": "記事をインポートしました。"
+    "Article imported.": "記事をインポートしました。",
+    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "記事パッケージの ZIP をここにドロップするか、ファイルを選択してください（100 MiB 以下）。"
 }

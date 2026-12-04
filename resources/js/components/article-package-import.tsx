@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { lang } from '@erag/lang-sync-inertia/react';
-import { PackageOpen } from 'lucide-react';
-import { useState } from 'react';
+import { PackageOpen, Upload } from 'lucide-react';
+import { useRef, useState } from 'react';
 import ArticlePackageController from '@/actions/App/Http/Controllers/ArticlePackageController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -24,6 +24,27 @@ export default function ArticlePackageImport() {
     const [open, setOpen] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
     const [hasFile, setHasFile] = useState(false);
+    const [dragging, setDragging] = useState(false);
+    const inputRef = useRef<HTMLInputElement>(null);
+    const dragDepth = useRef(0);
+
+    function selectFile(file: File | undefined) {
+        setHasFile(!!file);
+        setFileError(
+            !file
+                ? null
+                : !file.name.toLowerCase().endsWith('.zip')
+                  ? 'Choose a ZIP file.'
+                  : file.size > MAX_BYTES
+                    ? 'The package must be 100 MiB or smaller.'
+                    : null,
+        );
+    }
+
+    function resetDrag() {
+        dragDepth.current = 0;
+        setDragging(false);
+    }
 
     return (
         <Dialog
@@ -32,6 +53,7 @@ export default function ArticlePackageImport() {
                 setOpen(next);
                 setFileError(null);
                 setHasFile(false);
+                resetDrag();
             }}
         >
             <DialogTrigger asChild>
@@ -55,28 +77,72 @@ export default function ArticlePackageImport() {
                     {({ processing, errors }) => (
                         <>
                             <div className="space-y-2">
-                                <Input
-                                    type="file"
-                                    name="package"
-                                    accept=".zip"
-                                    required
-                                    aria-label={__('Article package file')}
-                                    onChange={(event) => {
-                                        const file = event.target.files?.[0];
-                                        setHasFile(!!file);
-                                        setFileError(
-                                            !file
-                                                ? null
-                                                : !file.name
-                                                        .toLowerCase()
-                                                        .endsWith('.zip')
-                                                  ? 'Choose a ZIP file.'
-                                                  : file.size > MAX_BYTES
-                                                    ? 'The package must be 100 MiB or smaller.'
-                                                    : null,
-                                        );
+                                <div
+                                    className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-5 py-4 text-center transition-colors ${dragging ? 'border-primary bg-primary/10 ring-4 ring-primary/10' : 'border-muted-foreground/35 bg-muted/20 hover:border-primary/60 hover:bg-muted/40'}`}
+                                    onDragEnter={(event) => {
+                                        event.preventDefault();
+                                        if (
+                                            processing ||
+                                            !event.dataTransfer.types.includes(
+                                                'Files',
+                                            )
+                                        )
+                                            return;
+                                        dragDepth.current++;
+                                        setDragging(true);
                                     }}
-                                />
+                                    onDragOver={(event) =>
+                                        event.preventDefault()
+                                    }
+                                    onDragLeave={() => {
+                                        dragDepth.current = Math.max(
+                                            0,
+                                            dragDepth.current - 1,
+                                        );
+                                        if (dragDepth.current === 0) {
+                                            setDragging(false);
+                                        }
+                                    }}
+                                    onDrop={(event) => {
+                                        event.preventDefault();
+                                        resetDrag();
+                                        const file =
+                                            event.dataTransfer.files[0];
+                                        if (processing || !file) return;
+                                        const transfer = new DataTransfer();
+                                        transfer.items.add(file);
+                                        if (inputRef.current) {
+                                            inputRef.current.files =
+                                                transfer.files;
+                                        }
+                                        selectFile(file);
+                                    }}
+                                >
+                                    <div className="flex size-10 items-center justify-center rounded-full bg-primary/10 text-primary">
+                                        <Upload
+                                            aria-hidden="true"
+                                            className="size-5"
+                                        />
+                                    </div>
+                                    <p className="max-w-lg text-sm font-medium">
+                                        {__(
+                                            'Drop an article package ZIP here or choose a file (up to 100 MiB).',
+                                        )}
+                                    </p>
+                                    <Input
+                                        ref={inputRef}
+                                        type="file"
+                                        name="package"
+                                        accept=".zip"
+                                        required
+                                        disabled={processing}
+                                        aria-label={__('Article package file')}
+                                        className="max-w-xs cursor-pointer bg-background text-left"
+                                        onChange={(event) =>
+                                            selectFile(event.target.files?.[0])
+                                        }
+                                    />
+                                </div>
                                 <InputError
                                     message={
                                         fileError
