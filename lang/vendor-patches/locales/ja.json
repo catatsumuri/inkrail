@@ -414,5 +414,6 @@
     "The article package could not be created.": "記事パッケージを作成できませんでした。",
     "The article package could not be imported.": "記事パッケージをインポートできませんでした。",
     "Article imported.": "記事をインポートしました。",
-    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "記事パッケージの ZIP をここにドロップするか、ファイルを選択してください（100 MiB 以下）。"
+    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "記事パッケージの ZIP をここにドロップするか、ファイルを選択してください（100 MiB 以下）。",
+    "On this page": "目次"
 }

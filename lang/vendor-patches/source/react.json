@@ -415,5 +415,6 @@
     "The article package could not be created.": "The article package could not be created.",
     "The article package could not be imported.": "The article package could not be imported.",
     "Article imported.": "Article imported.",
-    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "Drop an article package ZIP here or choose a file (up to 100 MiB)."
+    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "Drop an article package ZIP here or choose a file (up to 100 MiB).",
+    "On this page": "On this page"
 }
