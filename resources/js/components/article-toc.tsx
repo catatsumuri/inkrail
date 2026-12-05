@@ -29,6 +29,8 @@ export default function ArticleToc({
                             .top ?? null,
                 })),
                 ACTIVE_HEADING_OFFSET,
+                window.innerHeight + window.scrollY >=
+                    document.documentElement.scrollHeight - 2,
             );
 
             setActiveId(next);
@@ -46,6 +48,11 @@ export default function ArticleToc({
         };
     }, [headings]);
 
+    /**
+     * Inertia restores scroll from `documentScrollPosition` in the history
+     * state on back/forward, so both the entry being left and the new one must
+     * carry their own scroll position.
+     */
     function navigate(event: MouseEvent<HTMLAnchorElement>, id: string) {
         const target = document.getElementById(id);
 
@@ -54,8 +61,20 @@ export default function ArticleToc({
         }
 
         event.preventDefault();
+        const saveScroll = () => ({
+            ...window.history.state,
+            documentScrollPosition: {
+                top: window.scrollY,
+                left: window.scrollX,
+            },
+        });
+        window.history.replaceState(saveScroll(), '');
         target.scrollIntoView({ block: 'start' });
-        window.history.pushState(null, '', `#${encodeURIComponent(id)}`);
+        window.history.pushState(
+            saveScroll(),
+            '',
+            `#${encodeURIComponent(id)}`,
+        );
         setActiveId(id);
         onNavigate?.();
     }

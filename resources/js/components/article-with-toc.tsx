@@ -2,7 +2,7 @@ import { extractMarkdownHeadings } from '@catatsumuri/inkstream';
 import type { SyntaxProfile } from '@catatsumuri/inkstream/react';
 import { lang } from '@erag/lang-sync-inertia/react';
 import { List } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import ArticleContent, {
     type EditHeadingPayload,
 } from '@/components/article-content';
@@ -48,6 +48,7 @@ export default function ArticleWithToc({
     const classes = breakpointClasses[layout];
     const { __ } = lang();
     const [mobileOpen, setMobileOpen] = useState(false);
+    const triggerRef = useRef<HTMLButtonElement>(null);
     const headings = useMemo(
         () => extractMarkdownHeadings(content, undefined, { syntax }),
         [content, syntax],
@@ -68,6 +69,7 @@ export default function ArticleWithToc({
         <div className={`relative ${classes.shift}`}>
             <div className="min-w-0">
                 <Button
+                    ref={triggerRef}
                     type="button"
                     variant="outline"
                     size="sm"
@@ -90,7 +92,14 @@ export default function ArticleWithToc({
                 </div>
             </aside>
             <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-                <SheetContent side="right" className="w-72 p-0">
+                <SheetContent
+                    side="right"
+                    className="w-72 p-0"
+                    onCloseAutoFocus={(event) => {
+                        event.preventDefault();
+                        triggerRef.current?.focus({ preventScroll: true });
+                    }}
+                >
                     <SheetHeader className="border-b px-4 py-3">
                         <SheetTitle>{__('On this page')}</SheetTitle>
                     </SheetHeader>

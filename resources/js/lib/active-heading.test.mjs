@@ -31,3 +31,15 @@ await test('skips headings missing from the DOM and handles an empty list', () =
     assert.equal(resolveActiveHeadingId(positions, 120), 'c');
     assert.equal(resolveActiveHeadingId([], 120), null);
 });
+
+await test('selects the last heading when scrolled to the bottom', () => {
+    const positions = [
+        { id: 'a', top: -500 },
+        { id: 'b', top: 200 },
+        { id: 'c', top: 460 },
+    ];
+
+    assert.equal(resolveActiveHeadingId(positions, 120), 'a');
+    assert.equal(resolveActiveHeadingId(positions, 120, true), 'c');
+    assert.equal(resolveActiveHeadingId([], 120, true), null);
+});
