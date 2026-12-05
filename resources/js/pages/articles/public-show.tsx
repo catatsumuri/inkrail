@@ -5,7 +5,7 @@ import { lang } from '@erag/lang-sync-inertia/react';
 import { Link, usePage } from '@inertiajs/react';
 import { ArrowLeft } from 'lucide-react';
 import { index } from '@/actions/App/Http/Controllers/PublicArticleController';
-import ArticleContent from '@/components/article-content';
+import ArticleWithToc from '@/components/article-with-toc';
 import ArticleTitleHeader from '@/components/article-title-header';
 import PublicArticleHeader from '@/components/public-article-header';
 import SocialHead, { type SocialMetadata } from '@/components/social-head';
@@ -122,7 +122,7 @@ export default function PublicShow({
                                     JST
                                 </p>
                             )}
-                            <ArticleContent
+                            <ArticleWithToc
                                 content={article.content}
                                 syntax={
                                     article.slug === 'showcase-zenn'

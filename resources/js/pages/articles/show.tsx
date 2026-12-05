@@ -21,9 +21,8 @@ import {
     Trash2,
 } from 'lucide-react';
 import { toast } from 'sonner';
-import ArticleContent, {
-    type EditHeadingPayload,
-} from '@/components/article-content';
+import type { EditHeadingPayload } from '@/components/article-content';
+import ArticleWithToc from '@/components/article-with-toc';
 import TranslationStatus from '@/components/translation-status';
 import { show as publicShow } from '@/actions/App/Http/Controllers/PublicArticleController';
 import {
@@ -693,7 +692,8 @@ export default function Show({
                         )}
                     </header>
                     <div className="pt-8">
-                        <ArticleContent
+                        <ArticleWithToc
+                            layout="withAppSidebar"
                             content={article.content}
                             onEditHeading={editHeading}
                             syntax={
