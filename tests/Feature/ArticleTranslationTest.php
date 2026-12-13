@@ -78,6 +78,11 @@ test('changing locale uses the existing session key and rejects unsupported valu
     $this->post(route('locale.update'), ['locale' => 'fr'])->assertSessionHasErrors('locale')->assertSessionHas(Name::session(), 'ja');
 });
 
+test('changing locale rewrites a lang query parameter that would otherwise override it', function () {
+    $this->from('/p/example?lang=en&ref=share')->post(route('locale.update'), ['locale' => 'ja'])
+        ->assertRedirect(url('/p/example?lang=ja&ref=share'));
+});
+
 test('sandbox copies every translation without publishing or changing originals', function () {
     config(['app.demo_mode' => true]);
     $this->seed();
