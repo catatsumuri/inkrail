@@ -1,4 +1,6 @@
 {
+    ":count characters": ":count 文字",
+    ":count characters (over the Zenn limit of :limit)": ":count 文字（Zenn の上限 :limit 文字を超えています）",
     "Create article": "記事の新規作成",
     "GitHub unchanged": "GitHub側に変更なし",
     "Imported: :created · Updated: :updated · GitHub unchanged: :unchanged · Conflicts: :conflict · Invalid: :invalid": "新規: :created件 · 更新: :updated件 · GitHub側に変更なし: :unchanged件 · 競合: :conflict件 · 不正: :invalid件",

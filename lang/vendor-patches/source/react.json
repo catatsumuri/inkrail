@@ -1,4 +1,6 @@
 {
+    ":count characters": ":count characters",
+    ":count characters (over the Zenn limit of :limit)": ":count characters (over the Zenn limit of :limit)",
     "Create article": "Create article",
     "GitHub unchanged": "GitHub unchanged",
     "Imported: :created · Updated: :updated · GitHub unchanged: :unchanged · Conflicts: :conflict · Invalid: :invalid": "Imported: :created · Updated: :updated · GitHub unchanged: :unchanged · Conflicts: :conflict · Invalid: :invalid",
