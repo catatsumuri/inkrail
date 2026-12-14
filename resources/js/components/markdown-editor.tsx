@@ -31,6 +31,7 @@ import {
     listFencedBlocks,
     listHeadings,
 } from '@/lib/heading-offset';
+import { countCharacters, ZENN_BODY_LIMIT } from '@/lib/character-count';
 import { buildAnchors, mapScroll, type ScrollAnchor } from '@/lib/scroll-sync';
 import { cn } from '@/lib/utils';
 
@@ -59,6 +60,8 @@ export default function MarkdownEditor({
     const [editorMode, setEditorMode] = useEditorMode();
     const [content, setContent] = useState(defaultValue);
     const preview = useDeferredValue(content);
+    const characterCount = countCharacters(preview);
+    const overLimit = characterCount > ZENN_BODY_LIMIT;
 
     const [layout, setLayout] = useState<'both' | 'write' | 'preview'>('both');
     const [maximized, setMaximized] = useState<
@@ -483,6 +486,26 @@ export default function MarkdownEditor({
                     <div className="flex shrink-0 items-center gap-2 border-b bg-muted/30 px-5 py-2 text-xs font-medium text-muted-foreground">
                         <Code2 aria-hidden="true" className="size-3.5" />
                         {__('Markdown')}
+                        <span
+                            className={cn(
+                                'font-normal tabular-nums',
+                                overLimit && 'font-semibold text-destructive',
+                            )}
+                        >
+                            {__(
+                                overLimit
+                                    ? ':count characters (over the Zenn limit of :limit)'
+                                    : ':count characters',
+                                {
+                                    count: characterCount.toLocaleString(
+                                        'en-US',
+                                    ),
+                                    limit: ZENN_BODY_LIMIT.toLocaleString(
+                                        'en-US',
+                                    ),
+                                },
+                            )}
+                        </span>
                         {allowImages && (
                             <span className="ml-auto hidden items-center gap-1.5 font-normal xl:flex">
                                 <ImagePlus
