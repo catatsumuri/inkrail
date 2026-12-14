@@ -415,6 +415,9 @@
     "The article package could not be created.": "The article package could not be created.",
     "The article package could not be imported.": "The article package could not be imported.",
     "Article imported.": "Article imported.",
-    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "Drop an article package ZIP here or choose a file (up to 100 MiB).",
+    "Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history 10 MiB, each image 5 MiB.": "Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history 10 MiB, each image 5 MiB.",
+    "The article text and edit history are :size MiB, over the :limit MiB limit.": "The article text and edit history are :size MiB, over the :limit MiB limit.",
+    "An image in the article package is :size MiB, over the :limit MiB limit.": "An image in the article package is :size MiB, over the :limit MiB limit.",
+    "The article package unpacks to :size MiB, over the :limit MiB limit.": "The article package unpacks to :size MiB, over the :limit MiB limit.",
     "On this page": "On this page"
 }

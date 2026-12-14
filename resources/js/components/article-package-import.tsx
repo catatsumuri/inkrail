@@ -126,7 +126,7 @@ export default function ArticlePackageImport() {
                                     </div>
                                     <p className="max-w-lg text-sm font-medium">
                                         {__(
-                                            'Drop an article package ZIP here or choose a file (up to 100 MiB).',
+                                            'Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history 10 MiB, each image 5 MiB.',
                                         )}
                                     </p>
                                     <Input
