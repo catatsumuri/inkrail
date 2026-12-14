@@ -23,6 +23,14 @@ return [
     ))),
 
     /*
+    | Largest data.json (article text and edit history) accepted when an article
+    | package is imported. It is decoded in memory as a whole, so check the
+    | PHP memory limit before raising it far. The package as a whole stays
+    | limited to 100 MiB.
+    */
+    'package_max_data_bytes' => (int) env('ARTICLES_PACKAGE_MAX_DATA_BYTES', 10_485_760),
+
+    /*
     | Where images dropped into the article editor are stored, and the longest
     | side (in pixels) they are scaled down to. Images are served from /images
     | to anyone who knows the content-hash URL, including those of drafts.

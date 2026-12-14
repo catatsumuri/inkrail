@@ -55,12 +55,14 @@ export default function Index({
     articles,
     topics,
     selectedTopic,
+    packageDataLimitMiB,
     sandboxImport,
     selectedNamespace,
 }: {
     articles: Articles;
     topics: string[];
     selectedTopic: string | null;
+    packageDataLimitMiB: number;
     selectedNamespace?: string | null;
     sandboxImport?: { items: { path: string; status: string }[] } | null;
 }) {
@@ -145,7 +147,9 @@ export default function Index({
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                        <ArticlePackageImport />
+                        <ArticlePackageImport
+                            dataLimitMiB={packageDataLimitMiB}
+                        />
                         <Button asChild>
                             <Link
                                 href={create({

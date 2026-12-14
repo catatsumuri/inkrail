@@ -389,6 +389,22 @@ test('an oversized data file is rejected', function () {
     importPackage($this->owner, $path)->assertSessionHasErrors(['package' => 'The article text and edit history are 10.01 MiB, over the 10 MiB limit.']);
 });
 
+test('the data file limit follows the configuration', function () {
+    $path = packageOf(ownedArticle($this->owner));
+    Article::query()->delete();
+
+    config(['articles.package_max_data_bytes' => 100]);
+    importPackage($this->owner, $path)->assertSessionHasErrors('package');
+    expect(Article::count())->toBe(0);
+
+    config(['articles.package_max_data_bytes' => 52_428_800]);
+    $large = editedPackage($path, function (ZipArchive $zip): void {
+        $zip->addFromString('data.json', $zip->getFromName('data.json').str_repeat(' ', 10_485_760));
+    });
+    importPackage($this->owner, $large)->assertSessionHasNoErrors();
+    expect(Article::count())->toBe(1);
+});
+
 test('a package with oversized images names the limit it exceeds', function (int $count, int $bytes, string $message) {
     $path = editedPackage(packageOf(ownedArticle($this->owner)), function (ZipArchive $zip) use ($count, $bytes): void {
         foreach (range(1, $count) as $index) {
