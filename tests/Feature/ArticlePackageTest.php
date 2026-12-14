@@ -386,8 +386,40 @@ test('an oversized data file is rejected', function () {
     $path = editedPackage(packageOf(ownedArticle($this->owner)), fn (ZipArchive $zip) => $zip->addFromString('data.json', str_repeat(' ', 10_485_761)));
     Article::query()->delete();
 
-    importPackage($this->owner, $path)->assertSessionHasErrors(['package' => 'The article package is too large.']);
+    importPackage($this->owner, $path)->assertSessionHasErrors(['package' => 'The article text and edit history are 10.01 MiB, over the 10 MiB limit.']);
 });
+
+test('the data file limit follows the configuration', function () {
+    $path = packageOf(ownedArticle($this->owner));
+    Article::query()->delete();
+
+    config(['articles.package_max_data_bytes' => 100]);
+    importPackage($this->owner, $path)->assertSessionHasErrors('package');
+    expect(Article::count())->toBe(0);
+
+    config(['articles.package_max_data_bytes' => 52_428_800]);
+    $large = editedPackage($path, function (ZipArchive $zip): void {
+        $zip->addFromString('data.json', $zip->getFromName('data.json').str_repeat(' ', 10_485_760));
+    });
+    importPackage($this->owner, $large)->assertSessionHasNoErrors();
+    expect(Article::count())->toBe(1);
+});
+
+test('a package with oversized images names the limit it exceeds', function (int $count, int $bytes, string $message) {
+    $path = editedPackage(packageOf(ownedArticle($this->owner)), function (ZipArchive $zip) use ($count, $bytes): void {
+        foreach (range(1, $count) as $index) {
+            $zip->addFromString('_files/'.hash('sha256', (string) $index).'.png', str_repeat("\0", $bytes));
+        }
+    });
+    Article::query()->delete();
+
+    importPackage($this->owner, $path)->assertSessionHasErrors(['package' => $message]);
+
+    expect(Article::count())->toBe(0);
+})->with([
+    'one image' => [1, 5_242_881, 'An image in the article package is 5.01 MiB, over the 5 MiB limit.'],
+    'everything unpacked' => [21, 5_242_880, 'The article package unpacks to 105.01 MiB, over the 100 MiB limit.'],
+]);
 
 test('revision authors named in a package are not matched to local users', function () {
     $path = editedData(packageOf(ownedArticle($this->owner)), function (array &$data): void {

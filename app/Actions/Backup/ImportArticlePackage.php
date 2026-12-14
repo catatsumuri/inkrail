@@ -29,8 +29,6 @@ class ImportArticlePackage
 
     public const MAX_MANIFEST_BYTES = 65_536;
 
-    public const MAX_DATA_BYTES = 10_485_760;
-
     public function __construct(private ArchiveImages $archiveImages, private StoreArticleHistory $storeHistory) {}
 
     public function __invoke(string $path, User $user): Article
@@ -93,26 +91,39 @@ class ImportArticlePackage
             $size = (int) ($stat['size'] ?? 0);
             $limit = match ($name) {
                 CreateArticleBackup::MANIFEST_FILE => self::MAX_MANIFEST_BYTES,
-                CreateArticleBackup::DATA_FILE => self::MAX_DATA_BYTES,
+                CreateArticleBackup::DATA_FILE => config()->integer('articles.package_max_data_bytes'),
                 default => ArchiveImages::MAX_IMAGE_BYTES,
             };
 
             if ($size > $limit) {
-                throw new ArticlePackageRejected(__('The article package is too large.'));
+                throw new ArticlePackageRejected(match ($name) {
+                    CreateArticleBackup::MANIFEST_FILE => __('The article package is too large.'),
+                    CreateArticleBackup::DATA_FILE => $this->tooLargeMessage('The article text and edit history are :size MiB, over the :limit MiB limit.', $size, $limit),
+                    default => $this->tooLargeMessage('An image in the article package is :size MiB, over the :limit MiB limit.', $size, $limit),
+                });
             }
 
             $total += $size;
         }
 
         if ($total > self::MAX_UNCOMPRESSED_BYTES) {
-            throw new ArticlePackageRejected(__('The article package is too large.'));
+            throw new ArticlePackageRejected($this->tooLargeMessage('The article package unpacks to :size MiB, over the :limit MiB limit.', $total, self::MAX_UNCOMPRESSED_BYTES));
         }
+    }
+
+    /** The size is rounded up so that it never reads as equal to the limit it exceeds. */
+    private function tooLargeMessage(string $message, int $size, int $limit): string
+    {
+        return __($message, [
+            'size' => number_format(ceil($size / 1_048_576 * 100) / 100, 2),
+            'limit' => round($limit / 1_048_576, 2),
+        ]);
     }
 
     /** @return array<string, mixed> */
     private function readJson(ZipArchive $zip, string $name): array
     {
-        $raw = $zip->getFromName($name, $name === CreateArticleBackup::MANIFEST_FILE ? self::MAX_MANIFEST_BYTES : self::MAX_DATA_BYTES);
+        $raw = $zip->getFromName($name, $name === CreateArticleBackup::MANIFEST_FILE ? self::MAX_MANIFEST_BYTES : config()->integer('articles.package_max_data_bytes'));
 
         try {
             $decoded = $raw === false ? null : json_decode($raw, true, 64, JSON_THROW_ON_ERROR);

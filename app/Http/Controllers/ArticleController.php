@@ -36,6 +36,7 @@ class ArticleController extends Controller
             'selectedNamespace' => $namespace,
             'sandboxImport' => $request->session()->get('sandbox_import'),
             'topics' => $topics,
+            'packageDataLimitMiB' => round(config()->integer('articles.package_max_data_bytes') / 1_048_576, 2),
             'selectedTopic' => $topic,
             'articles' => $articles
                 ->when($topic !== null, fn (Builder $query): Builder => $query->whereJsonContains('zenn_frontmatter->topics', $topic))

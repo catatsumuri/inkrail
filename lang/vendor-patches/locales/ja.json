@@ -414,6 +414,9 @@
     "The article package could not be created.": "記事パッケージを作成できませんでした。",
     "The article package could not be imported.": "記事パッケージをインポートできませんでした。",
     "Article imported.": "記事をインポートしました。",
-    "Drop an article package ZIP here or choose a file (up to 100 MiB).": "記事パッケージの ZIP をここにドロップするか、ファイルを選択してください（100 MiB 以下）。",
+    "Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history :limit MiB, each image 5 MiB.": "記事パッケージの ZIP をここにドロップするか、ファイルを選択してください。上限: ZIP は 100 MiB、本文と編集履歴は :limit MiB、画像は 1 枚 5 MiB。",
+    "The article text and edit history are :size MiB, over the :limit MiB limit.": "本文と編集履歴が :size MiB あり、上限の :limit MiB を超えています。",
+    "An image in the article package is :size MiB, over the :limit MiB limit.": "記事パッケージ内に :size MiB の画像があり、上限の :limit MiB を超えています。",
+    "The article package unpacks to :size MiB, over the :limit MiB limit.": "記事パッケージは展開すると :size MiB になり、上限の :limit MiB を超えています。",
     "On this page": "目次"
 }

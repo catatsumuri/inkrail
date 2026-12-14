@@ -19,7 +19,11 @@ import { Spinner } from '@/components/ui/spinner';
 
 const MAX_BYTES = 100 * 1024 * 1024;
 
-export default function ArticlePackageImport() {
+export default function ArticlePackageImport({
+    dataLimitMiB,
+}: {
+    dataLimitMiB: number;
+}) {
     const { __ } = lang();
     const [open, setOpen] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
@@ -126,7 +130,8 @@ export default function ArticlePackageImport() {
                                     </div>
                                     <p className="max-w-lg text-sm font-medium">
                                         {__(
-                                            'Drop an article package ZIP here or choose a file (up to 100 MiB).',
+                                            'Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history :limit MiB, each image 5 MiB.',
+                                            { limit: dataLimitMiB },
                                         )}
                                     </p>
                                     <Input
