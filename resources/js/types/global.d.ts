@@ -12,6 +12,7 @@ declare module '@inertiajs/core' {
             name: string;
             demoMode: boolean;
             locale: string;
+            displayTimezone: string;
             articleLocales: string[];
             auth: Auth;
             notifications: NotificationFeed;

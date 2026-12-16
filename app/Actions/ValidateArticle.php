@@ -52,7 +52,7 @@ class ValidateArticle
         if (array_key_exists('published_at', $validated)) {
             $attributes['published_at'] = ! $attributes['is_published'] ? null : (
                 $validated['published_at'] !== null
-                    ? CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $validated['published_at'], 'Asia/Tokyo')->utc()
+                    ? CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $validated['published_at'], config('app.display_timezone'))->utc()
                     : ($article?->published_at !== null && ! $article->published_at->isFuture() ? $article->published_at : now())
             );
         }
