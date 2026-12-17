@@ -7,7 +7,6 @@ use App\Notifications\GeneralNotification;
 use App\Support\SecurityEvent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
@@ -15,6 +14,7 @@ use Laravel\Fortify\Events\TwoFactorAuthenticationConfirmed;
 use Laravel\Fortify\Features;
 use Laravel\Passkeys\Events\PasskeyRegistered;
 use Laravel\Passkeys\Passkey;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\SecurityEventNotificationHelpers;
 use Tests\TestCase;
 
@@ -314,6 +314,7 @@ class SecurityEventNotificationTest extends TestCase
         $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
         Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]);
         Notification::fake();
+        $this->useTestClockForTwoFactorCodes();
         $user = User::factory()->create();
 
         $this->actingAs($user)->withSession($this->passwordConfirmed())
@@ -325,13 +326,8 @@ class SecurityEventNotificationTest extends TestCase
 
         $this->assertNotifiedOnce($user, SecurityEvent::TwoFactorEnabled);
 
-        // A still-valid code resubmitted against the already-confirmed
-        // account must not notify a second time. Only the replay-protection
-        // entry for this one code is cleared (not the whole cache store),
-        // since this provider's own active/inactive record also lives in the
-        // cache and must survive for this assertion to mean anything.
+        $this->travel(30)->seconds();
         $code = $this->currentTwoFactorCode($user);
-        Cache::forget('fortify.2fa_codes.'.md5($code));
 
         $this->actingAs($user)->withSession($this->passwordConfirmed())
             ->post(route('two-factor.confirm'), ['code' => $code])
@@ -345,6 +341,7 @@ class SecurityEventNotificationTest extends TestCase
         $this->skipUnlessFortifyHas(Features::twoFactorAuthentication());
         Features::twoFactorAuthentication(['confirm' => true, 'confirmPassword' => true]);
         Notification::fake();
+        $this->useTestClockForTwoFactorCodes();
         $user = User::factory()->create();
 
         $this->actingAs($user)->withSession($this->passwordConfirmed())
@@ -355,20 +352,25 @@ class SecurityEventNotificationTest extends TestCase
 
         $this->assertNotifiedOnce($user, SecurityEvent::TwoFactorEnabled);
 
-        // A fresh User instance (as a separate HTTP request would resolve,
-        // unlike $user above, which this test keeps reusing) resubmitting a
-        // still-valid code must not notify again either, even if Eloquent's
-        // "updating" event wouldn't fire for this particular resubmit.
+        // Resolve a fresh model as a separate request would.
         $freshUser = $user->fresh();
         $this->assertNotNull($freshUser);
+        $this->travel(30)->seconds();
         $code = $this->currentTwoFactorCode($freshUser);
-        Cache::forget('fortify.2fa_codes.'.md5($code));
 
         $this->actingAs($freshUser)->withSession($this->passwordConfirmed())
             ->post(route('two-factor.confirm'), ['code' => $code])
             ->assertSessionHasNoErrors();
 
         Notification::assertCount(1);
+    }
+
+    private function useTestClockForTwoFactorCodes(): void
+    {
+        $this->freezeSecond();
+        $this->partialMock(Google2FA::class)
+            ->shouldReceive('getTimestamp')
+            ->andReturnUsing(fn (): int => intdiv(now()->timestamp, 30));
     }
 
     public function test_regenerating_recovery_codes_notifies_the_user_once(): void
