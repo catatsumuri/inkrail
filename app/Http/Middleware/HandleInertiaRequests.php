@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
+use Inertia\Inertia;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -45,7 +46,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'notifications' => fn (): array => $this->notificationFeed($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'lang' => $this->loadLangJson(),
+            'lang' => Inertia::once(fn () => $this->loadLangJson())
+                ->as('lang:'.app()->getLocale()),
         ];
     }
 
