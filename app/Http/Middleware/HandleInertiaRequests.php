@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
+use Inertia\Inertia;
 use Inertia\Middleware;
 use Laravel\Fortify\Features;
 
@@ -49,7 +50,8 @@ class HandleInertiaRequests extends Middleware
             ],
             'notifications' => fn (): array => $this->notificationFeed($request),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'lang' => fn (): array => $this->loadLangJson(),
+            'lang' => Inertia::once(fn (): array => $this->loadLangJson())
+                ->as('lang:'.app()->getLocale()),
             'features' => [
                 'registration' => Features::enabled(Features::registration()),
                 'passkeys' => Features::enabled(Features::passkeys()),
