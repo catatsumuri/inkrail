@@ -69,6 +69,8 @@ return [
 
     'timezone' => 'UTC',
 
+    'business_timezone' => env('APP_BUSINESS_TIMEZONE', 'Asia/Tokyo'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Locale Configuration
