@@ -423,5 +423,10 @@
     "The article text and edit history are :size MiB, over the :limit MiB limit.": "The article text and edit history are :size MiB, over the :limit MiB limit.",
     "An image in the article package is :size MiB, over the :limit MiB limit.": "An image in the article package is :size MiB, over the :limit MiB limit.",
     "The article package unpacks to :size MiB, over the :limit MiB limit.": "The article package unpacks to :size MiB, over the :limit MiB limit.",
-    "On this page": "On this page"
+    "On this page": "On this page",
+    "Top articles": "Top articles",
+    "Your most viewed articles.": "Your most viewed articles.",
+    "No views yet.": "No views yet.",
+    "Top referrers": "Top referrers",
+    "Sites your readers come from.": "Sites your readers come from."
 }

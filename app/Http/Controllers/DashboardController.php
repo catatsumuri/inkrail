@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Zenn\RenderZennArticle;
 use App\Models\Article;
+use App\Models\ArticleReferrer;
 use App\Support\ArticleBackupStore;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -45,10 +46,38 @@ class DashboardController extends Controller
                     }),
                 'result' => $request->session()->get('zenn_import'),
             ] : null,
+            'analytics' => $this->analytics($request),
             'backups' => Gate::allows('manage-article-backups') ? [
                 'disk' => $backups->diskName(),
                 'items' => $backups->list(),
             ] : null,
         ]);
+    }
+
+    private const ANALYTICS_LIMIT = 5;
+
+    /**
+     * Most-read and most-referred articles among the viewer's own.
+     *
+     * @return array{topArticles: list<array{id: int, title: string, page_views: int}>, topReferrers: list<array{host: string, count: int}>}
+     */
+    private function analytics(Request $request): array
+    {
+        $articles = $request->user()->articles();
+
+        return [
+            'topArticles' => array_values((clone $articles)->where('page_views', '>', 0)
+                ->orderByDesc('page_views')->orderBy('id')->limit(self::ANALYTICS_LIMIT)->get()
+                ->map(fn (Article $article): array => [
+                    'id' => $article->id, 'title' => $article->title, 'page_views' => $article->page_views,
+                ])->all()),
+            'topReferrers' => array_values(ArticleReferrer::query()
+                ->whereIn('article_id', (clone $articles)->select('articles.id')->toBase())
+                ->selectRaw('host, SUM(count) as count')->groupBy('host')
+                ->orderByDesc('count')->orderBy('host')->limit(self::ANALYTICS_LIMIT)->get()
+                ->map(fn (ArticleReferrer $referrer): array => [
+                    'host' => $referrer->host, 'count' => (int) $referrer->getAttribute('count'),
+                ])->all()),
+        ];
     }
 }
