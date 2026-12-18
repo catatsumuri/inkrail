@@ -106,7 +106,7 @@ class ValidateArticle
         $clock = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $input, 'UTC');
         $timestamp = $clock->getTimestamp();
         $transitions = $zone->getTransitions($timestamp - 86400, $timestamp + 86400);
-        $offsets = $transitions === false ? [$zone->getOffset($clock)] : array_unique(array_column($transitions, 'offset'));
+        $offsets = $transitions ? array_unique(array_column($transitions, 'offset')) : [$zone->getOffset($clock)];
 
         // Only offsets in effect at their candidate UTC instant are valid.
         $matches = [];
