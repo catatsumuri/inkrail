@@ -21,6 +21,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Article } from '@/types/article';
+import { toDateTimeLocalValue } from '@/lib/date-time';
 
 export default function ArticleForm({
     article,
@@ -31,7 +32,12 @@ export default function ArticleForm({
 }) {
     const isSandbox = article?.is_sandbox || namespace === 'sandbox';
     const { __ } = lang();
-    const { auth, locale, articleLocales: configuredLocales } = usePage().props;
+    const {
+        auth,
+        locale,
+        businessTimezone,
+        articleLocales: configuredLocales,
+    } = usePage().props;
     const articleLocales = isSandbox ? ['ja'] : configuredLocales;
     const [publicationMode, setPublicationMode] = useState(
         article?.is_published
@@ -403,7 +409,9 @@ export default function ArticleForm({
                             {publicationMode === 'date' ? (
                                 <>
                                     <Label htmlFor="published_at">
-                                        {__('Publication date (JST)')}
+                                        {__('Publication date (:timezone)', {
+                                            timezone: businessTimezone,
+                                        })}
                                     </Label>
                                     <Input
                                         id="published_at"
@@ -412,14 +420,10 @@ export default function ArticleForm({
                                         required
                                         defaultValue={
                                             article?.published_at
-                                                ? new Date(
-                                                      new Date(
-                                                          article.published_at,
-                                                      ).getTime() +
-                                                          9 * 3600000,
+                                                ? toDateTimeLocalValue(
+                                                      article.published_at,
+                                                      businessTimezone,
                                                   )
-                                                      .toISOString()
-                                                      .slice(0, 16)
                                                 : ''
                                         }
                                     />

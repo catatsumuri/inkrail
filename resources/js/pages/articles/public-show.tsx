@@ -10,6 +10,7 @@ import ArticleTitleHeader from '@/components/article-title-header';
 import PublicArticleHeader from '@/components/public-article-header';
 import SocialHead, { type SocialMetadata } from '@/components/social-head';
 import type { Article } from '@/types/article';
+import { useDateTimeFormat } from '@/lib/date-time';
 
 export default function PublicShow({
     article,
@@ -35,6 +36,7 @@ export default function PublicShow({
 }) {
     const { __ } = lang();
     const { locale } = usePage().props;
+    const { formatDate } = useDateTimeFormat();
 
     return (
         <>
@@ -113,13 +115,7 @@ export default function PublicShow({
                         <div className="mx-auto max-w-3xl">
                             {article.published_at && (
                                 <p className="text-sm text-muted-foreground">
-                                    {new Intl.DateTimeFormat(locale, {
-                                        timeZone: 'Asia/Tokyo',
-                                        dateStyle: 'medium',
-                                    }).format(
-                                        new Date(article.published_at),
-                                    )}{' '}
-                                    JST
+                                    {formatDate(article.published_at)}
                                 </p>
                             )}
                             <ArticleWithToc

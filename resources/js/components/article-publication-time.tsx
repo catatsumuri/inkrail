@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { usePage } from '@inertiajs/react';
+import { useDateTimeFormat } from '@/lib/date-time';
 
 export default function ArticlePublicationTime({
     date,
@@ -9,6 +10,7 @@ export default function ArticlePublicationTime({
     scheduled?: boolean;
 }) {
     const { locale } = usePage().props;
+    const { formatDateTime } = useDateTimeFormat();
     const [now, setNow] = useState(Date.now);
 
     useEffect(() => {
@@ -35,12 +37,7 @@ export default function ArticlePublicationTime({
 
     return (
         <time dateTime={date} className="text-sm text-muted-foreground">
-            {new Intl.DateTimeFormat(locale, {
-                timeZone: 'Asia/Tokyo',
-                dateStyle: 'medium',
-                timeStyle: 'short',
-            }).format(timestamp)}{' '}
-            JST
+            {formatDateTime(date)}
             {scheduled && <> · {relative}</>}
         </time>
     );

@@ -165,6 +165,18 @@ test('publication dates submitted in Japan time are saved in UTC', function () {
     expect($user->articles()->firstOrFail()->published_at->format('Y-m-d H:i'))->toBe('2030-01-01 15:30');
 });
 
+test('publication dates are interpreted in the configured business time zone', function () {
+    config()->set('app.business_timezone', 'America/New_York');
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('articles.store'), [
+        'title' => 'Scheduled', 'is_published' => true, 'published_at' => '2030-01-02T00:30',
+    ])->assertSessionHasNoErrors();
+
+    expect($user->articles()->firstOrFail()->published_at->format('Y-m-d H:i'))->toBe('2030-01-02 05:30');
+    $this->get(route('articles.index'))->assertInertia(fn (Assert $page) => $page->where('businessTimezone', 'America/New_York'));
+});
+
 test('rescheduling and cancelling publication preserve version protection', function () {
     $user = User::factory()->create();
     $article = $user->articles()->create(['title' => 'Article', 'is_published' => true]);

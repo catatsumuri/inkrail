@@ -25,6 +25,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import { useDateTimeFormat } from '@/lib/date-time';
 
 export type ArticleBackups = {
     disk: string;
@@ -226,6 +227,7 @@ export default function ArticleBackupsCard({
     backups: ArticleBackups;
 }) {
     const { __ } = lang();
+    const { formatDateTime } = useDateTimeFormat();
 
     const inputRef = useRef<HTMLInputElement>(null);
     const dragDepth = useRef(0);
@@ -391,13 +393,8 @@ export default function ArticleBackupsCard({
                                         </p>
                                     )}
                                     <p className="text-xs text-muted-foreground">
-                                        {new Intl.DateTimeFormat(undefined, {
-                                            dateStyle: 'medium',
-                                            timeStyle: 'short',
-                                        }).format(
-                                            new Date(backup.created_at),
-                                        )}{' '}
-                                        · {formatSize(backup.size)}
+                                        {formatDateTime(backup.created_at)} ·{' '}
+                                        {formatSize(backup.size)}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
