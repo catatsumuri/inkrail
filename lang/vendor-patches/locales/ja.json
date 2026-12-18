@@ -290,6 +290,8 @@
     "Publication": "公開設定",
     "Publish now": "今すぐ公開",
     "Choose publication date": "日時指定",
+    "This local time does not exist. Choose another publication time.": "時計が進むため、この時刻は存在しません。別の公開日時を指定してください。",
+    "This local time occurs twice. Choose another publication time.": "時計が戻るため、この時刻は2回あります。別の公開日時を指定してください。",
     "Publication date (:timezone)": "公開日時（:timezone）",
     "Scheduled": "予約中",
     "Changing a published article to a future date hides it until that date.": "公開済み記事を未来日時に変更すると、その日時まで非公開になります。",

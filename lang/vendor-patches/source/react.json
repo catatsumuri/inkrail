@@ -291,6 +291,8 @@
     "Publication": "Publication",
     "Publish now": "Publish now",
     "Choose publication date": "Choose publication date",
+    "This local time does not exist. Choose another publication time.": "This local time does not exist. Choose another publication time.",
+    "This local time occurs twice. Choose another publication time.": "This local time occurs twice. Choose another publication time.",
     "Publication date (:timezone)": "Publication date (:timezone)",
     "Scheduled": "Scheduled",
     "Changing a published article to a future date hides it until that date.": "Changing a published article to a future date hides it until that date.",

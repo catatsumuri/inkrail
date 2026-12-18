@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Models\Article;
 use App\Support\ArticleEyecatch;
 use Carbon\CarbonImmutable;
+use DateTimeZone;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -52,7 +53,7 @@ class ValidateArticle
         if (array_key_exists('published_at', $validated)) {
             $attributes['published_at'] = ! $attributes['is_published'] ? null : (
                 $validated['published_at'] !== null
-                    ? CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $validated['published_at'], config('app.business_timezone'))->utc()
+                    ? $this->publicationTimeUtc($validated['published_at'])
                     : ($article?->published_at !== null && ! $article->published_at->isFuture() ? $article->published_at : now())
             );
         }
@@ -96,5 +97,34 @@ class ValidateArticle
         }
 
         return $attributes;
+    }
+
+    private function publicationTimeUtc(string $input): CarbonImmutable
+    {
+        $zone = new DateTimeZone(config('app.business_timezone'));
+        // Parse the clock reading without allowing PHP to normalize a local DST gap.
+        $clock = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $input, 'UTC');
+        $timestamp = $clock->getTimestamp();
+        $transitions = $zone->getTransitions($timestamp - 86400, $timestamp + 86400);
+        $offsets = $transitions === false ? [$zone->getOffset($clock)] : array_unique(array_column($transitions, 'offset'));
+
+        // Only offsets in effect at their candidate UTC instant are valid.
+        $matches = [];
+        foreach ($offsets as $offset) {
+            $candidate = $clock->subSeconds($offset);
+            if ($zone->getOffset($candidate) === $offset) {
+                $matches[] = $candidate;
+            }
+        }
+
+        if (count($matches) !== 1) {
+            throw ValidationException::withMessages([
+                'published_at' => $matches === []
+                    ? __('This local time does not exist. Choose another publication time.')
+                    : __('This local time occurs twice. Choose another publication time.'),
+            ]);
+        }
+
+        return $matches[0];
     }
 }

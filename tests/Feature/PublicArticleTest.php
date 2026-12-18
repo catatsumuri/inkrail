@@ -177,6 +177,37 @@ test('publication dates are interpreted in the configured business time zone', f
     $this->get(route('articles.index'))->assertInertia(fn (Assert $page) => $page->where('businessTimezone', 'America/New_York'));
 });
 
+test('publication rejects skipped and repeated local times', function (string $zone, string $input) {
+    config(['app.business_timezone' => $zone]);
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('articles.store'), [
+        'title' => 'Scheduled', 'is_published' => true, 'published_at' => $input,
+    ])->assertSessionHasErrors('published_at');
+
+    expect($user->articles()->exists())->toBeFalse();
+})->with([
+    'spring gap' => ['America/New_York', '2030-03-10T02:30'],
+    'autumn overlap' => ['America/New_York', '2030-11-03T01:30'],
+    'half-hour overlap' => ['Australia/Lord_Howe', '2030-04-07T01:45'],
+]);
+
+test('publication accepts unique minutes bordering DST transitions', function (string $input, string $utc) {
+    config(['app.business_timezone' => 'America/New_York']);
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->post(route('articles.store'), [
+        'title' => 'Scheduled', 'is_published' => true, 'published_at' => $input,
+    ])->assertSessionHasNoErrors();
+
+    expect($user->articles()->firstOrFail()->published_at->format('Y-m-d H:i'))->toBe($utc);
+})->with([
+    ['2030-03-10T01:59', '2030-03-10 06:59'],
+    ['2030-03-10T03:00', '2030-03-10 07:00'],
+    ['2030-11-03T00:59', '2030-11-03 04:59'],
+    ['2030-11-03T02:00', '2030-11-03 07:00'],
+]);
+
 test('rescheduling and cancelling publication preserve version protection', function () {
     $user = User::factory()->create();
     $article = $user->articles()->create(['title' => 'Article', 'is_published' => true]);
