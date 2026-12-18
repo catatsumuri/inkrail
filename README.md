@@ -10,7 +10,7 @@ InkRail is an application for writing, managing, and publishing Markdown article
 - Browse published articles through an optional public index, controlled by `ARTICLES_PUBLIC_INDEX_ENABLED`. Set `ARTICLES_HOME_PAGE=articles` to show that index at `/` instead of the welcome page.
 - Render Markdown with [Inkstream](https://github.com/catatsumuri/inkstream), including supported GitHub, Zenn, and Mintlify syntax, diagrams, and charts.
 
-Publication times and backup timestamps use `APP_BUSINESS_TIMEZONE` (default `Asia/Tokyo`). Scheduled publication requires a local time that maps to exactly one UTC instant. If a clock change skips or repeats that time, choose another time. Dates are stored in UTC.
+Publication times and backup timestamps use `APP_BUSINESS_TIMEZONE` (default `Asia/Tokyo`). Setting a new publication time requires a local time that maps to exactly one UTC instant. If a clock change skips or repeats that time, choose another time. Leaving the displayed minute unchanged preserves the original UTC timestamp, even during a repeated hour.
 
 The application uses Laravel, Inertia, React, and Tailwind CSS.
 

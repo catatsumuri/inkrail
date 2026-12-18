@@ -53,7 +53,7 @@ class ValidateArticle
         if (array_key_exists('published_at', $validated)) {
             $attributes['published_at'] = ! $attributes['is_published'] ? null : (
                 $validated['published_at'] !== null
-                    ? $this->publicationTimeUtc($validated['published_at'])
+                    ? $this->publicationTimeUtc($validated['published_at'], $article?->published_at)
                     : ($article?->published_at !== null && ! $article->published_at->isFuture() ? $article->published_at : now())
             );
         }
@@ -99,9 +99,15 @@ class ValidateArticle
         return $attributes;
     }
 
-    private function publicationTimeUtc(string $input): CarbonImmutable
+    private function publicationTimeUtc(string $input, ?CarbonImmutable $existing): CarbonImmutable
     {
         $zone = new DateTimeZone(config('app.business_timezone'));
+
+        // An unchanged minute retains the saved seconds and the exact occurrence of a repeated hour.
+        if ($existing !== null && $existing->setTimezone($zone)->format('Y-m-d\TH:i') === $input) {
+            return $existing->utc();
+        }
+
         // Parse the clock reading without allowing PHP to normalize a local DST gap.
         $clock = CarbonImmutable::createFromFormat('!Y-m-d\TH:i', $input, 'UTC');
         $timestamp = $clock->getTimestamp();

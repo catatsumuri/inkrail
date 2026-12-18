@@ -192,6 +192,28 @@ test('publication rejects skipped and repeated local times', function (string $z
     'half-hour overlap' => ['Australia/Lord_Howe', '2030-04-07T01:45'],
 ]);
 
+test('editing content preserves either occurrence of an unchanged repeated publication minute', function (string $utc) {
+    $user = User::factory()->create();
+    $article = $user->articles()->create([
+        'title' => 'Article', 'is_published' => true, 'published_at' => $utc,
+    ])->refresh();
+    config(['app.business_timezone' => 'America/New_York']);
+    $data = [
+        'title' => 'Article', 'content' => 'Updated body', 'is_published' => true, 'edit_version' => $article->edit_version,
+    ];
+
+    $this->actingAs($user)->put(route('articles.update', $article), $data + [
+        'published_at' => '2030-11-03T01:31',
+    ])->assertSessionHasErrors('published_at');
+
+    $this->put(route('articles.update', $article), $data + [
+        'published_at' => '2030-11-03T01:30',
+    ])->assertSessionHasNoErrors();
+
+    expect($article->refresh()->content)->toBe('Updated body')
+        ->and($article->published_at->format('Y-m-d H:i:s'))->toBe($utc);
+})->with(['2030-11-03 05:30:17', '2030-11-03 06:30:42']);
+
 test('publication accepts unique minutes bordering DST transitions', function (string $input, string $utc) {
     config(['app.business_timezone' => 'America/New_York']);
     $user = User::factory()->create();
