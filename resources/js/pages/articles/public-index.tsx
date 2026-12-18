@@ -14,6 +14,7 @@ import PublicArticleHeader from '@/components/public-article-header';
 import SocialHead, { type SocialMetadata } from '@/components/social-head';
 import { cn } from '@/lib/utils';
 import type { Article } from '@/types/article';
+import { useDateTimeFormat } from '@/lib/date-time';
 
 type Articles = {
     data: Pick<
@@ -43,6 +44,7 @@ export default function PublicIndex({
 }) {
     const { __ } = lang();
     const { locale } = usePage().props;
+    const { formatDate } = useDateTimeFormat();
 
     return (
         <>
@@ -168,19 +170,9 @@ export default function PublicIndex({
                                             </h2>
                                             {article.published_at && (
                                                 <p className="text-xs text-muted-foreground">
-                                                    {new Intl.DateTimeFormat(
-                                                        locale,
-                                                        {
-                                                            timeZone:
-                                                                'Asia/Tokyo',
-                                                            dateStyle: 'medium',
-                                                        },
-                                                    ).format(
-                                                        new Date(
-                                                            article.published_at,
-                                                        ),
-                                                    )}{' '}
-                                                    JST
+                                                    {formatDate(
+                                                        article.published_at,
+                                                    )}
                                                 </p>
                                             )}
                                             {article.title.includes(' — ') && (
