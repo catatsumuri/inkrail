@@ -46,6 +46,7 @@ export default function ArticleForm({
                 : 'now'
             : 'draft',
     );
+    const [publicationInput, setPublicationInput] = useState<string>();
     const [uploadingEyecatch, setUploadingEyecatch] = useState(false);
     const [topicsInput, setTopicsInput] = useState(
         article?.topics?.join(', ') ?? '',
@@ -190,6 +191,7 @@ export default function ArticleForm({
                     savedArticle?.edit_version !== undefined
                 ) {
                     setLoadedVersion(savedArticle.edit_version);
+                    setPublicationInput(undefined);
                 }
             }}
             onError={(errors) => {
@@ -417,14 +419,21 @@ export default function ArticleForm({
                                         id="published_at"
                                         name="published_at"
                                         type="datetime-local"
+                                        readOnly={processing}
                                         required
-                                        defaultValue={
-                                            article?.published_at
+                                        value={
+                                            publicationInput ??
+                                            (article?.published_at
                                                 ? toDateTimeLocalValue(
                                                       article.published_at,
                                                       businessTimezone,
                                                   )
-                                                : ''
+                                                : '')
+                                        }
+                                        onChange={(event) =>
+                                            setPublicationInput(
+                                                event.target.value,
+                                            )
                                         }
                                     />
                                 </>
