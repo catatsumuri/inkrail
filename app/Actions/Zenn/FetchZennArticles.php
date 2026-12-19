@@ -89,8 +89,32 @@ class FetchZennArticles
             }
 
             return ['repository' => $repository, 'branch' => $branch, 'files' => $files, 'images' => $images];
-        } catch (ConnectionException|RequestException) {
-            throw new ZennImportException('The Zenn repository could not be read from GitHub.');
+        } catch (RequestException $exception) {
+            throw new ZennImportException($this->reason($exception->response), previous: $exception);
+        } catch (ConnectionException $exception) {
+            throw new ZennImportException('Could not reach GitHub or the request timed out. Try again later.', previous: $exception);
         }
+    }
+
+    /** A fixed, user-safe explanation for a failed GitHub response; the exception itself carries the details for the log. */
+    private function reason(Response $response): string
+    {
+        return match (true) {
+            $response->status() === 401 => 'GitHub rejected the token. Check that it is valid and has not expired.',
+            $this->isRateLimited($response) => 'The GitHub rate limit was reached. Try again later.',
+            $response->status() === 403 => 'The token is not allowed to read the repository. Check its permissions.',
+            $response->status() === 404 => 'The repository or branch was not found. Check the repository, the branch and the token permissions.',
+            $response->serverError() => 'GitHub is having trouble right now. Try again later.',
+            default => 'The Zenn repository could not be read from GitHub.',
+        };
+    }
+
+    /** Primary limits send a 403 with no quota left; secondary limits send a 403 or 429 with Retry-After or a message about it. */
+    private function isRateLimited(Response $response): bool
+    {
+        return $response->status() === 429
+            || ($response->status() === 403 && ($response->header('X-RateLimit-Remaining') === '0'
+                || $response->hasHeader('Retry-After')
+                || str_contains(strtolower((string) $response->json('message')), 'rate limit')));
     }
 }

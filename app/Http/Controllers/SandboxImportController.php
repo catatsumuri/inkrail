@@ -36,9 +36,9 @@ class SandboxImportController extends Controller
                     $emit('result', ['status' => 'imported', 'message' => 'Import finished.', 'result' => $result]);
                 } catch (\Throwable $exception) {
                     report($exception);
-                    $emit('result', ['status' => 'failed', 'message' => $exception instanceof LockTimeoutException || $exception->getPrevious() instanceof LockTimeoutException
+                    $emit('result', ['status' => 'failed', 'message' => $exception instanceof ZennImportException ? $exception->getMessage() : ($exception instanceof LockTimeoutException
                         ? 'The repository is busy or the sync lock was lost. Try again shortly.'
-                        : 'The articles could not be imported from GitHub.']);
+                        : 'The articles could not be imported from GitHub.')]);
                 }
             }, 200, ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache, no-store', 'X-Accel-Buffering' => 'no']);
         }
@@ -47,7 +47,7 @@ class SandboxImportController extends Controller
             $result = $import($request->user());
         } catch (ZennImportException|LockTimeoutException $exception) {
             report($exception);
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('The articles could not be imported from GitHub.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __($exception instanceof ZennImportException ? $exception->getMessage() : 'The articles could not be imported from GitHub.')]);
 
             return to_route('dashboard');
         }

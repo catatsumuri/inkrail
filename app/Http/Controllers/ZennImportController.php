@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Actions\LogSecurityEvent;
 use App\Actions\Zenn\ImportZennArticles;
 use App\Exceptions\ZennImportException;
-use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -34,7 +33,7 @@ class ZennImportController extends Controller
                 } catch (\Throwable $exception) {
                     report($exception);
                     $logSecurityEvent->failure('articles.zenn_import_failed', $request->user());
-                    $emit('result', ['status' => 'failed', 'message' => $exception->getPrevious() instanceof LockTimeoutException ? 'The repository is busy or the sync lock was lost. Try again shortly.' : 'The articles could not be imported from GitHub.']);
+                    $emit('result', ['status' => 'failed', 'message' => $this->failureMessage($exception)]);
                 }
             }, 200, ['Content-Type' => 'text/event-stream', 'Cache-Control' => 'no-cache, no-store', 'X-Accel-Buffering' => 'no']);
         }
@@ -44,9 +43,7 @@ class ZennImportController extends Controller
         } catch (ZennImportException $exception) {
             report($exception);
             $logSecurityEvent->failure('articles.zenn_import_failed', $request->user());
-            Inertia::flash('toast', ['type' => 'error', 'message' => __($exception->getPrevious() instanceof LockTimeoutException
-                ? 'The repository is busy or the sync lock was lost. Try again shortly.'
-                : 'The articles could not be imported from GitHub.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => __($this->failureMessage($exception))]);
 
             return to_route('dashboard');
         }
@@ -54,5 +51,13 @@ class ZennImportController extends Controller
         $request->session()->flash('zenn_import', $result);
 
         return to_route('dashboard');
+    }
+
+    /** Import exceptions carry fixed, user-safe wording; anything else stays generic. */
+    private function failureMessage(\Throwable $exception): string
+    {
+        return $exception instanceof ZennImportException
+            ? $exception->getMessage()
+            : 'The articles could not be imported from GitHub.';
     }
 }
