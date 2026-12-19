@@ -9,6 +9,7 @@ type PublicBook = {
     title: string;
     slug: string;
     summary: string | null;
+    cover_url: string | null;
     topics: string[];
     price: number;
     chapters_count: number;
@@ -61,6 +62,7 @@ export default function PublicBooksIndex({
                                     className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-muted/15 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                                 >
                                     <ArticleCover
+                                        src={book.cover_url}
                                         title={book.title}
                                         className="aspect-[16/10]"
                                     />

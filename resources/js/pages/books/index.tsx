@@ -6,6 +6,7 @@ import {
     index,
     show,
 } from '@/actions/App/Http/Controllers/BookController';
+import ArticleCover from '@/components/article-cover';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -16,6 +17,7 @@ type Book = {
     summary: string | null;
     topics: string[];
     is_published: boolean;
+    cover_url: string | null;
 };
 
 export default function BooksIndex({ books }: { books: Book[] }) {
@@ -54,36 +56,55 @@ export default function BooksIndex({ books }: { books: Book[] }) {
                 ) : (
                     <ul className="divide-y rounded-lg border">
                         {books.map((book) => (
-                            <li key={book.id} className="space-y-1 p-4">
-                                <div className="flex flex-wrap items-center gap-2">
-                                    <Link
-                                        href={show(book.id)}
-                                        className="font-medium hover:underline"
+                            <li key={book.id} className="flex gap-4 p-4">
+                                {book.cover_url ? (
+                                    <ArticleCover
+                                        src={book.cover_url}
+                                        title={book.title}
+                                        className="aspect-[5/7] w-16 shrink-0 rounded border"
+                                    />
+                                ) : (
+                                    <div
+                                        className="flex aspect-[5/7] w-16 shrink-0 items-center justify-center rounded border border-dashed bg-muted/40 text-muted-foreground"
+                                        title={__('No cover image')}
                                     >
-                                        {book.title}
-                                    </Link>
-                                    <Badge
-                                        variant={
-                                            book.is_published
-                                                ? 'default'
-                                                : 'outline'
-                                        }
-                                    >
-                                        {__(
-                                            book.is_published
-                                                ? 'Published'
-                                                : 'Draft',
-                                        )}
-                                    </Badge>
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                    {book.slug}
-                                </p>
-                                {book.summary && (
-                                    <p className="text-sm text-muted-foreground">
-                                        {book.summary}
-                                    </p>
+                                        <BookOpen
+                                            className="size-5"
+                                            aria-hidden="true"
+                                        />
+                                    </div>
                                 )}
+                                <div className="min-w-0 space-y-1">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Link
+                                            href={show(book.id)}
+                                            className="font-medium hover:underline"
+                                        >
+                                            {book.title}
+                                        </Link>
+                                        <Badge
+                                            variant={
+                                                book.is_published
+                                                    ? 'default'
+                                                    : 'outline'
+                                            }
+                                        >
+                                            {__(
+                                                book.is_published
+                                                    ? 'Published'
+                                                    : 'Draft',
+                                            )}
+                                        </Badge>
+                                    </div>
+                                    <p className="text-xs text-muted-foreground">
+                                        {book.slug}
+                                    </p>
+                                    {book.summary && (
+                                        <p className="text-sm text-muted-foreground">
+                                            {book.summary}
+                                        </p>
+                                    )}
+                                </div>
                             </li>
                         ))}
                     </ul>

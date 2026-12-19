@@ -18,6 +18,7 @@ export default function PublicBookShow({
         title: string;
         slug: string;
         summary: string | null;
+        cover_url: string | null;
         topics: string[];
         price: number;
         resolvedLocale?: string;
@@ -49,6 +50,7 @@ export default function PublicBookShow({
                 </Link>
                 <header className="space-y-4">
                     <ArticleCover
+                        src={book.cover_url}
                         title={book.title}
                         className="aspect-[16/6] rounded-2xl"
                     />

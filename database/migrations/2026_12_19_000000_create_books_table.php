@@ -12,6 +12,7 @@ return new class extends Migration
             $table->id();
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             $table->string('slug')->unique();
+            $table->string('cover')->nullable();
             $table->json('topics')->nullable();
             $table->unsignedTinyInteger('toc_depth')->default(2);
             $table->unsignedInteger('price')->default(0);
