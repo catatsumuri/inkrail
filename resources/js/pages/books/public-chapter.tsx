@@ -20,6 +20,7 @@ export default function PublicBookChapter({
     book: {
         title: string;
         slug: string;
+        tocDepth: number;
         chapters: { title: string; slug: string; readable: boolean }[];
     };
     chapter: {
@@ -103,6 +104,7 @@ export default function PublicBookChapter({
                                 content={chapter.content}
                                 syntax="zenn"
                                 layout="withAppSidebar"
+                                maxHeadingLevel={book.tocDepth}
                             />
                         </div>
                     </article>

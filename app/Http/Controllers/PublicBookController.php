@@ -62,6 +62,7 @@ class PublicBookController extends Controller
             'book' => [
                 'title' => $book->title,
                 'slug' => $book->slug,
+                'tocDepth' => $book->toc_depth,
                 'chapters' => $chapters->map(fn (BookChapter $other): array => [
                     'title' => $other->title,
                     'slug' => $other->slug,
