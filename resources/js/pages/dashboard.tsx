@@ -2,7 +2,7 @@ import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
 import { lang } from '@erag/lang-sync-inertia/react';
 import { Download, Files, LoaderCircle } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { index } from '@/actions/App/Http/Controllers/ArticleController';
+import { index, show } from '@/actions/App/Http/Controllers/ArticleController';
 import SandboxImportController from '@/actions/App/Http/Controllers/SandboxImportController';
 import ZennImportController from '@/actions/App/Http/Controllers/ZennImportController';
 import ArticleBackupsCard, {
@@ -60,11 +60,18 @@ const resultLabels: Record<ImportStatus, string> = {
     invalid: 'Invalid file — skipped',
 };
 
+type Analytics = {
+    topArticles: { id: number; title: string; page_views: number }[];
+    topReferrers: { host: string; count: number }[];
+};
+
 export default function Dashboard({
     zenn,
+    analytics,
     backups,
 }: {
     zenn: Zenn | null;
+    analytics: Analytics;
     backups: ArticleBackups | null;
 }) {
     const { __ } = lang();
@@ -197,6 +204,78 @@ export default function Dashboard({
                         <Link href={index()}>{__('My articles')}</Link>
                     </Button>
                 </header>
+                <div className="grid gap-6 md:grid-cols-2">
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{__('Top articles')}</CardTitle>
+                            <CardDescription>
+                                {__(
+                                    'Your most viewed articles, by all-time total views.',
+                                )}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {analytics.topArticles.length > 0 ? (
+                                <ol className="space-y-2 text-sm">
+                                    {analytics.topArticles.map((article) => (
+                                        <li
+                                            key={article.id}
+                                            className="flex justify-between gap-4"
+                                        >
+                                            <Link
+                                                href={show(article.id)}
+                                                className="truncate hover:underline"
+                                            >
+                                                {article.title}
+                                            </Link>
+                                            <span className="text-muted-foreground tabular-nums">
+                                                {article.page_views.toLocaleString()}{' '}
+                                                {__('views')}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    {__('No views yet.')}
+                                </p>
+                            )}
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>{__('Top referrers')}</CardTitle>
+                            <CardDescription>
+                                {__(
+                                    'Sites your readers come from, by all-time total views.',
+                                )}
+                            </CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            {analytics.topReferrers.length > 0 ? (
+                                <ol className="space-y-2 text-sm">
+                                    {analytics.topReferrers.map((referrer) => (
+                                        <li
+                                            key={referrer.host}
+                                            className="flex justify-between gap-4"
+                                        >
+                                            <span className="truncate">
+                                                {referrer.host}
+                                            </span>
+                                            <span className="text-muted-foreground tabular-nums">
+                                                {referrer.count.toLocaleString()}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ol>
+                            ) : (
+                                <p className="text-sm text-muted-foreground">
+                                    {__('No referrer data yet.')}
+                                </p>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
                 {zenn ? (
                     <>
                         <Card>
