@@ -104,13 +104,15 @@ export default function Welcome({
                             ) : (
                                 <>
                                     {/* @chisel-registration */}
-                                    <Button asChild size="lg">
-                                        <Link href={register()}>
-                                            <PenLine aria-hidden="true" />
-                                            {__('Start writing')}
-                                            <ArrowRight aria-hidden="true" />
-                                        </Link>
-                                    </Button>
+                                    {features.registration && (
+                                        <Button asChild size="lg">
+                                            <Link href={register()}>
+                                                <PenLine aria-hidden="true" />
+                                                {__('Start writing')}
+                                                <ArrowRight aria-hidden="true" />
+                                            </Link>
+                                        </Button>
+                                    )}
                                     {/* @end-chisel-registration */}
                                 </>
                             )}
