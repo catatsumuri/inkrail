@@ -36,7 +36,7 @@ class BackupArticlesCommand extends Command
             $this->warn("Image file is missing on disk and was skipped: {$missing}");
         }
 
-        $this->info("Backed up {$result['articles']} article(s), {$result['namespaces']} namespace(s) and {$result['images']} image(s) to:");
+        $this->info("Backed up {$result['articles']} article(s), {$result['books']} book(s), {$result['namespaces']} namespace(s) and {$result['images']} image(s) to:");
         $this->line($location);
 
         return self::SUCCESS;

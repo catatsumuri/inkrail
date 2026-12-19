@@ -21,7 +21,7 @@ use ZipArchive;
  */
 class CreateArticleBackup
 {
-    public const FORMAT = 2;
+    public const FORMAT = 3;
 
     public const DATA_FILE = 'data.json';
 
@@ -31,7 +31,7 @@ class CreateArticleBackup
 
     public const REPOSITORY_FILES_DIRECTORY = '_repository_files/';
 
-    public function __construct(private WithZennSyncLock $withSyncLock, private ZipArchive $zip, private SerializeArticle $serializeArticle) {}
+    public function __construct(private WithZennSyncLock $withSyncLock, private ZipArchive $zip, private SerializeArticle $serializeArticle, private SerializeBook $serializeBook) {}
 
     /**
      * Identify the installation without exporting its encryption key. A changed
@@ -43,7 +43,7 @@ class CreateArticleBackup
     }
 
     /**
-     * @return array{articles: int, namespaces: int, images: int, missing_images: list<string>}
+     * @return array{articles: int, books: int, namespaces: int, images: int, missing_images: list<string>}
      */
     public function __invoke(string $path, ?string $description = null): array
     {
@@ -52,6 +52,8 @@ class CreateArticleBackup
                 DB::table('users')->orderBy('id')->lockForUpdate()->get(['id']);
                 DB::table('article_github_sources')->orderBy('id')->lockForUpdate()->get(['id']);
                 DB::table('articles')->orderBy('id')->lockForUpdate()->get(['id']);
+                DB::table('books')->orderBy('id')->lockForUpdate()->get(['id']);
+                DB::table('book_github_files')->orderBy('id')->lockForUpdate()->get(['id']);
 
                 return $this->writeArchive($path, $description, $check);
             }));
@@ -60,7 +62,7 @@ class CreateArticleBackup
         }
     }
 
-    /** @return array{articles: int, namespaces: int, images: int, missing_images: list<string>} */
+    /** @return array{articles: int, books: int, namespaces: int, images: int, missing_images: list<string>} */
     private function writeArchive(string $path, ?string $description, Closure $check): array
     {
         File::ensureDirectoryExists(dirname($path));
@@ -86,6 +88,10 @@ class CreateArticleBackup
 
             $articles = DB::table('articles')->orderBy('id')->get()
                 ->map(fn (\stdClass $article): array => ($this->serializeArticle)($article, $usernames, $namespaceSlugs))
+                ->all();
+
+            $books = DB::table('books')->orderBy('id')->get()
+                ->map(fn (\stdClass $book): array => ($this->serializeBook)($book, $usernames))
                 ->all();
 
             $images = [];
@@ -153,6 +159,7 @@ class CreateArticleBackup
                     'updated_at' => $namespace->updated_at,
                 ])->all(),
                 'articles' => $articles,
+                'books' => $books,
                 'images' => $images,
                 'repository_images' => $repositoryImages,
             ];
@@ -164,6 +171,7 @@ class CreateArticleBackup
                 'description' => $description !== null && trim($description) !== '' ? trim($description) : null,
                 'created_at' => now()->toIso8601String(),
                 'article_count' => count($articles),
+                'book_count' => count($books),
                 'namespace_count' => count($data['namespaces']),
                 'image_count' => count($images) + count($repositoryImages),
             ]));
@@ -184,6 +192,7 @@ class CreateArticleBackup
 
             return [
                 'articles' => count($articles),
+                'books' => count($books),
                 'namespaces' => count($data['namespaces']),
                 'images' => count($images) + count($repositoryImages),
                 'missing_images' => $missingImages,
@@ -231,7 +240,7 @@ class CreateArticleBackup
             }
         };
 
-        foreach (['article_revisions', 'article_translations'] as $table) {
+        foreach (['article_revisions', 'article_translations', 'book_chapter_translations'] as $table) {
             foreach (DB::table($table)->select('content')->orderBy('id')->cursor() as $row) {
                 $scan($row->content);
             }

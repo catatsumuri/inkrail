@@ -20,10 +20,10 @@ use ZipArchive;
  */
 class RestoreArticleBackup
 {
-    public function __construct(private WithZennSyncLock $withSyncLock, private ArchiveImages $archiveImages, private StoreArticleHistory $storeHistory) {}
+    public function __construct(private WithZennSyncLock $withSyncLock, private ArchiveImages $archiveImages, private StoreArticleHistory $storeHistory, private StoreBook $storeBook) {}
 
     /**
-     * @return array{articles: int, created: int, updated: int, namespaces: int, images: int, skipped_github_sources: int}
+     * @return array{articles: int, books: int, skipped_book_github_files: int, created: int, updated: int, namespaces: int, images: int, skipped_github_sources: int}
      */
     public function __invoke(string $path, ?User $fallbackUser = null): array
     {
@@ -61,11 +61,17 @@ class RestoreArticleBackup
                             DB::table('users')->orderBy('id')->lockForUpdate()->get(['id']);
                             DB::table('article_github_sources')->orderBy('id')->lockForUpdate()->get(['id']);
                             DB::table('articles')->orderBy('id')->lockForUpdate()->get(['id']);
+                            DB::table('books')->orderBy('id')->lockForUpdate()->get(['id']);
+                            DB::table('book_github_files')->orderBy('id')->lockForUpdate()->get(['id']);
                             foreach ($data['articles'] ?? [] as $article) {
                                 $check();
                                 $existingId = DB::table('articles')->where('sync_id', $article['sync_id'])->value('id');
                                 $this->assertNoConflicts($article, $existingId);
                                 $this->assertSourceCanBeRestored($article, $existingId, $restoreSources);
+                            }
+                            foreach ($data['books'] ?? [] as $book) {
+                                $check();
+                                $this->storeBook->assertNoConflicts($book, DB::table('books')->where('sync_id', $book['sync_id'])->value('id'), $restoreSources);
                             }
                             $this->archiveImages->assertRepositoryDoNotConflict($repositoryImages);
                             $namespaceIds = $this->restoreNamespaces($data['namespaces'] ?? []);
@@ -88,12 +94,23 @@ class RestoreArticleBackup
                                 }
                             }
 
+                            $bookCount = 0;
+                            $skippedBookFiles = 0;
+                            foreach ($data['books'] ?? [] as $book) {
+                                $check();
+                                $stored = ($this->storeBook)($book, DB::table('books')->where('sync_id', $book['sync_id'])->value('id'), $resolveUser, $restoreSources);
+                                $bookCount++;
+                                $skippedBookFiles += $stored['skipped_files'];
+                            }
+
                             $imageCount = $this->archiveImages->restore($zip, $images, $resolveUser, $writtenImages, $check);
                             $this->archiveImages->restoreRepository($zip, $repositoryImages, $writtenImages, $check);
                             $check();
 
                             return [
                                 ...$counts,
+                                'books' => $bookCount,
+                                'skipped_book_github_files' => $skippedBookFiles,
                                 'namespaces' => count($namespaceIds),
                                 'images' => $imageCount + count($repositoryImages),
                             ];

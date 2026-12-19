@@ -61,7 +61,7 @@ class ArticleBackupStore
     /**
      * Build a fresh backup and keep it on the backup disk.
      *
-     * @return array{filename: string, articles: int, namespaces: int, images: int, missing_images: list<string>}
+     * @return array{filename: string, articles: int, books: int, namespaces: int, images: int, missing_images: list<string>}
      */
     public function create(?string $description = null): array
     {

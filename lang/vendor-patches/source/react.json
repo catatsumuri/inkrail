@@ -270,6 +270,8 @@
     "Backup uploaded.": "Backup uploaded.",
     "The backup could not be restored.": "The backup could not be restored.",
     "Restored :count article(s) from the backup.": "Restored :count article(s) from the backup.",
+    ":count book(s) were also restored.": ":count book(s) were also restored.",
+    ":count book GitHub file record(s) from another environment were not restored.": ":count book GitHub file record(s) from another environment were not restored.",
     "Backup deleted.": "Backup deleted.",
     "Description (optional)": "Description (optional)",
     "Create a backup?": "Create a backup?",
