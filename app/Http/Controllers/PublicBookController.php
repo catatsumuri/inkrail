@@ -20,7 +20,7 @@ class PublicBookController extends Controller
             'social' => $this->socialMetadata(__('Public books'), __('Books that bring chapters together.'), 'website', route('public.books.index')),
             'books' => Book::query()->publiclyVisible()->withCount('chapters')
                 ->latest('id')->paginate(20)->withQueryString()->through(fn (Book $book): array => [
-                    ...$book->only(['title', 'slug', 'summary', 'topics', 'price']),
+                    ...$book->only(['title', 'slug', 'summary', 'topics', 'price', 'cover_url']),
                     'chapters_count' => $book->chapters_count,
                     ...$book->languageMetadata(),
                 ]),
@@ -33,9 +33,9 @@ class PublicBookController extends Controller
 
         return Inertia::render('books/public-show', [
             'forcedLocale' => $forcedLocale,
-            'social' => $this->socialMetadata($book->title, (string) $book->summary, 'book', route('public.books.show', $book->slug)),
+            'social' => $this->socialMetadata($book->title, (string) $book->summary, 'book', route('public.books.show', $book->slug), $book->cover_url === null ? null : url($book->cover_url)),
             'book' => [
-                ...$book->only(['title', 'slug', 'summary', 'topics', 'price']),
+                ...$book->only(['title', 'slug', 'summary', 'topics', 'price', 'cover_url']),
                 ...$book->languageMetadata(),
                 'chapters' => $book->chapterOutline()->map(fn (BookChapter $chapter): array => [
                     'title' => $chapter->title,
@@ -62,6 +62,7 @@ class PublicBookController extends Controller
             'book' => [
                 'title' => $book->title,
                 'slug' => $book->slug,
+                'cover_url' => $book->cover_url,
                 'tocDepth' => $book->toc_depth,
                 'chapters' => $chapters->map(fn (BookChapter $other): array => [
                     'title' => $other->title,

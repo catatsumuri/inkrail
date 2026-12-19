@@ -205,3 +205,50 @@ test('the topics of a book are limited to five', function () {
         'topics' => ['a', 'b', 'c', 'd', 'e', 'f'],
     ])->assertSessionHasErrors('topics');
 });
+
+test('owners can set a book cover and it is shown on the settings, detail and public pages', function () {
+    $user = User::factory()->create();
+    $book = Book::factory()->for($user)->create(['slug' => 'cover-book-00001', 'is_published' => true]);
+
+    $this->actingAs($user)->patch(route('books.update', $book), ['title' => 'Cover', 'slug' => 'cover-book-00001', 'toc_depth' => 2, 'price' => 0, 'cover' => '/images/cover.png'])
+        ->assertRedirect();
+
+    expect($book->fresh()->cover)->toBe('cover.png');
+    $this->get(route('books.edit', $book))->assertInertia(fn ($page) => $page->where('book.cover', 'cover.png')->where('book.cover_url', '/images/cover.png'));
+    $this->get(route('books.show', $book))->assertInertia(fn ($page) => $page->where('book.cover_url', '/images/cover.png'));
+    $this->get(route('public.books.index'))->assertInertia(fn ($page) => $page->where('books.data.0.cover_url', '/images/cover.png'));
+    $this->get(route('public.books.show', 'cover-book-00001'))->assertInertia(fn ($page) => $page->where('book.cover_url', '/images/cover.png')->where('social.meta.og:image', url('/images/cover.png')));
+});
+
+test('a book cover can be cleared and must look like an image filename', function () {
+    $user = User::factory()->create();
+    $book = Book::factory()->for($user)->create(['slug' => 'cover-book-00002', 'cover' => 'old.png']);
+    $payload = ['title' => 'Cover', 'slug' => 'cover-book-00002', 'toc_depth' => 2, 'price' => 0];
+
+    $this->actingAs($user)->patch(route('books.update', $book), [...$payload, 'cover' => '../etc/passwd'])->assertSessionHasErrors('cover');
+    expect($book->fresh()->cover)->toBe('old.png');
+
+    $this->actingAs($user)->patch(route('books.update', $book), [...$payload, 'cover' => ''])->assertRedirect();
+    expect($book->fresh()->cover)->toBeNull();
+});
+
+test('the cover can be changed and removed on its own, by the owner only', function () {
+    $owner = User::factory()->create();
+    $book = Book::factory()->for($owner)->create(['slug' => 'cover-book-00003']);
+
+    $this->actingAs(User::factory()->create())->patch(route('books.cover.update', $book), ['cover' => 'x.png'])->assertForbidden();
+
+    $this->actingAs($owner)->patch(route('books.cover.update', $book), ['cover' => 'new.png'])->assertRedirect();
+    expect($book->fresh()->cover)->toBe('new.png');
+    $this->patch(route('books.cover.update', $book), ['cover' => '../x'])->assertSessionHasErrors('cover');
+    $this->patch(route('books.cover.update', $book), ['cover' => null])->assertRedirect();
+    expect($book->fresh()->cover)->toBeNull();
+});
+
+test('the book list carries the cover so unset covers can be told apart', function () {
+    $user = User::factory()->create();
+    Book::factory()->for($user)->create(['slug' => 'with-cover-00001', 'cover' => 'a.png']);
+    Book::factory()->for($user)->create(['slug' => 'no-cover-0000001']);
+
+    $this->actingAs($user)->get(route('books.index'))->assertInertia(fn ($page) => $page->where('books.0.cover_url', null)->where('books.1.cover_url', '/images/a.png'));
+});

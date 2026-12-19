@@ -1,12 +1,13 @@
 import { lang } from '@erag/lang-sync-inertia/react';
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
-import { ArrowLeft, BookOpen, Plus, Settings } from 'lucide-react';
+import { ArrowLeft, Plus, Settings } from 'lucide-react';
 import { create as createChapter } from '@/actions/App/Http/Controllers/BookChapterController';
 import {
     edit,
     index,
     show,
 } from '@/actions/App/Http/Controllers/BookController';
+import BookCoverUploader from '@/components/book-cover-uploader';
 import BookZennPush from '@/components/book-zenn-push';
 import BookChapterList, {
     type BookChapterItem,
@@ -19,6 +20,7 @@ type Book = {
     slug: string;
     title: string;
     summary: string | null;
+    cover_url: string | null;
     topics: string[];
     toc_depth: number;
     price: number;
@@ -80,13 +82,11 @@ export default function BooksShow({
                 </div>
 
                 <header className="flex flex-col gap-6 sm:flex-row">
-                    <div
-                        className="flex aspect-[5/7] w-32 shrink-0 flex-col items-center justify-center gap-2 rounded-md border border-dashed bg-muted text-muted-foreground"
-                        aria-label={__('Cover')}
-                    >
-                        <BookOpen className="size-8" aria-hidden="true" />
-                        <span className="text-xs">{__('Cover')}</span>
-                    </div>
+                    <BookCoverUploader
+                        bookId={book.id}
+                        title={book.title}
+                        coverUrl={book.cover_url}
+                    />
                     <div className="space-y-3">
                         <div className="flex flex-wrap items-center gap-2">
                             <h1 className="text-3xl font-semibold tracking-tight">

@@ -121,3 +121,10 @@ test('the chosen language is handed to the pages and kept by pagination', functi
     $this->get(route('public.books.chapter', ['book' => 'public-book-01', 'chapter' => 'chapter-1', 'lang' => 'en']))->assertInertia(fn ($page) => $page->where('forcedLocale', 'en'));
     $this->get(route('public.books.show', 'public-book-01'))->assertInertia(fn ($page) => $page->where('forcedLocale', null));
 });
+
+test('chapter pages carry the book cover for the side menu', function () {
+    publicBook(['cover' => 'side.png']);
+
+    $this->get(route('public.books.chapter', ['public-book-01', 'chapter-1']))
+        ->assertInertia(fn ($page) => $page->where('book.cover_url', '/images/side.png'));
+});

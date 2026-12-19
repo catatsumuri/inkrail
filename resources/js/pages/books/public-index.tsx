@@ -9,6 +9,7 @@ type PublicBook = {
     title: string;
     slug: string;
     summary: string | null;
+    cover_url: string | null;
     topics: string[];
     price: number;
     chapters_count: number;
@@ -53,22 +54,23 @@ export default function PublicBooksIndex({
                         {__('No published books yet.')}
                     </div>
                 ) : (
-                    <ul className="grid gap-6 sm:grid-cols-2">
+                    <ul className="grid gap-6 lg:grid-cols-2">
                         {books.data.map((book) => (
                             <li key={book.slug} className="min-w-0">
                                 <Link
                                     href={show(book.slug, query)}
-                                    className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-muted/15 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                                    className="group flex h-full overflow-hidden rounded-2xl border bg-muted/15 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                                 >
                                     <ArticleCover
+                                        src={book.cover_url}
                                         title={book.title}
-                                        className="aspect-[16/10]"
+                                        className="aspect-[5/7] w-24 shrink-0 self-start sm:w-32"
                                     />
-                                    <div className="flex flex-1 flex-col gap-3 p-6">
+                                    <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:p-6">
                                         <ArticleLanguageNotice
                                             resolvedLocale={book.resolvedLocale}
                                         />
-                                        <h2 className="font-serif text-2xl leading-snug break-words">
+                                        <h2 className="font-serif text-xl leading-snug break-words sm:text-2xl">
                                             {book.title}
                                         </h2>
                                         {book.summary && (

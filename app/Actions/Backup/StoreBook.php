@@ -48,6 +48,7 @@ class StoreBook
     {
         $values = [
             'slug' => $book['slug'],
+            'cover' => $book['cover'] ?? null,
             'user_id' => $resolveUser($book['owner']),
             'topics' => json_encode($book['topics'] ?? [], JSON_UNESCAPED_UNICODE),
             'toc_depth' => $book['toc_depth'],

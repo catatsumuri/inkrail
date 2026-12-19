@@ -7,6 +7,7 @@ use App\Http\Requests\StoreBookRequest;
 use App\Http\Requests\UpdateBookRequest;
 use App\Models\Book;
 use App\Models\BookChapter;
+use App\Support\ArticleEyecatch;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,7 +20,7 @@ class BookController extends Controller
     {
         $books = $request->user()->books()->latest('id')->get()
             ->map(fn (Book $book): array => [
-                ...$book->only(['id', 'slug', 'title', 'summary', 'topics', 'is_published']),
+                ...$book->only(['id', 'slug', 'title', 'summary', 'topics', 'is_published', 'cover_url']),
             ])->all();
 
         return Inertia::render('books/index', ['books' => $books]);
@@ -49,7 +50,7 @@ class BookController extends Controller
         $this->authorizeOwner($request, $book);
 
         return Inertia::render('books/show', [
-            'book' => $book->only(['id', 'slug', 'title', 'summary', 'topics', 'toc_depth', 'price', 'is_published', 'published_at']),
+            'book' => $book->only(['id', 'slug', 'title', 'summary', 'topics', 'toc_depth', 'price', 'is_published', 'published_at', 'cover_url']),
             'chapters' => $book->chapters()->get()->map(fn (BookChapter $chapter): array => [
                 ...$chapter->only(['id', 'slug', 'title', 'free', 'position']),
             ])->all(),
@@ -63,7 +64,7 @@ class BookController extends Controller
         $this->authorizeOwner($request, $book);
 
         return Inertia::render('books/edit', [
-            'book' => $book->only(['id', 'slug', 'title', 'summary', 'topics', 'is_published', 'toc_depth', 'price']),
+            'book' => $book->only(['id', 'slug', 'cover', 'cover_url', 'title', 'summary', 'topics', 'is_published', 'toc_depth', 'price']),
             'slugLocked' => $book->githubFiles()->exists(),
         ]);
     }
@@ -80,6 +81,16 @@ class BookController extends Controller
         $book->update($attributes);
 
         return to_route('books.show', $book);
+    }
+
+    public function updateCover(Request $request, Book $book): RedirectResponse
+    {
+        $this->authorizeOwner($request, $book);
+
+        $validated = $request->validate(['cover' => ['nullable', 'string', 'max:255', 'regex:'.ArticleEyecatch::PATTERN]]);
+        $book->update(['cover' => $validated['cover'] ?? null]);
+
+        return back();
     }
 
     /** Why the book cannot be sent to Zenn right now, or null when it can. */

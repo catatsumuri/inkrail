@@ -140,3 +140,22 @@ test('an image that only a chapter references is still backed up', function () {
     expect($zip->locateName(CreateArticleBackup::FILES_DIRECTORY.$path))->not->toBeFalse();
     $zip->close();
 });
+
+test('a book cover survives a backup and an image only the cover references is backed up', function () {
+    $book = backedUpBook(User::factory()->withUsername('writer')->create());
+    $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==');
+    $path = hash('sha256', $png).'.png';
+    Storage::disk('public')->put('article-images/'.$path, $png);
+    $book->update(['cover' => $path]);
+
+    $this->artisan('articles:backup', ['--output' => $this->backupPath])->assertSuccessful();
+    $zip = new ZipArchive;
+    $zip->open($this->backupPath);
+    expect($zip->locateName(CreateArticleBackup::FILES_DIRECTORY.$path))->not->toBeFalse();
+    $zip->close();
+
+    wipeBooks();
+    $this->artisan('articles:restore', ['path' => $this->backupPath])->assertSuccessful();
+
+    expect(Book::first()->cover)->toBe($path);
+});

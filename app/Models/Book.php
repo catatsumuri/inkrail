@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\ArticleEyecatch;
 use Carbon\CarbonImmutable;
 use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,6 +20,8 @@ use Illuminate\Support\Str;
  * @property int $id
  * @property int $user_id
  * @property string $slug
+ * @property string|null $cover
+ * @property string|null $cover_url
  * @property list<string> $topics
  * @property int $toc_depth
  * @property int $price
@@ -28,7 +31,7 @@ use Illuminate\Support\Str;
  * @property string $title
  * @property string|null $summary
  */
-#[Fillable(['title', 'summary', 'slug', 'topics', 'toc_depth', 'price', 'is_published', 'published_at'])]
+#[Fillable(['title', 'summary', 'slug', 'cover', 'topics', 'toc_depth', 'price', 'is_published', 'published_at'])]
 #[Hidden(['sync_id'])]
 class Book extends Model
 {
@@ -112,6 +115,17 @@ class Book extends Model
         }
 
         return null;
+    }
+
+    public function getCoverUrlAttribute(): ?string
+    {
+        return $this->cover === null ? null : '/images/'.$this->cover;
+    }
+
+    /** Stores a bare image filename; anything that is not one clears the cover. */
+    public function setCoverAttribute(?string $value): void
+    {
+        $this->attributes['cover'] = ArticleEyecatch::filename($value);
     }
 
     public function getTitleAttribute(): string

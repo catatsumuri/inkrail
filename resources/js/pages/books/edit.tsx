@@ -7,6 +7,7 @@ import {
     show,
     update,
 } from '@/actions/App/Http/Controllers/BookController';
+import ArticleEyecatchInput from '@/components/article-eyecatch-input';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -16,6 +17,7 @@ import { Label } from '@/components/ui/label';
 type Book = {
     id: number;
     slug: string;
+    cover: string | null;
     title: string;
     summary: string | null;
     topics: string[];
@@ -40,6 +42,7 @@ export default function BooksEdit({
 }) {
     const { __ } = lang();
     const [published, setPublished] = useState(book.is_published);
+    const [uploadingCover, setUploadingCover] = useState(false);
     const title = __('Edit settings');
 
     setLayoutProps({
@@ -97,6 +100,12 @@ export default function BooksEdit({
                                 </p>
                                 <InputError message={errors.slug} />
                             </div>
+                            <ArticleEyecatchInput
+                                name="cover"
+                                defaultValue={book.cover}
+                                error={errors.cover}
+                                onUploadingChange={setUploadingCover}
+                            />
                             <div className="grid gap-2">
                                 <Label htmlFor="summary">{__('Summary')}</Label>
                                 <textarea
@@ -178,7 +187,10 @@ export default function BooksEdit({
                                 </Label>
                             </div>
                             <div className="flex items-center gap-2">
-                                <Button type="submit" disabled={processing}>
+                                <Button
+                                    type="submit"
+                                    disabled={processing || uploadingCover}
+                                >
                                     {__('Save')}
                                 </Button>
                                 <Button asChild variant="ghost">

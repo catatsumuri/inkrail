@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\ArticleImage;
 use App\Models\ArticleRevision;
 use App\Models\ArticleTranslation;
+use App\Models\Book;
 use App\Models\BookChapterTranslation;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Storage;
@@ -45,6 +46,7 @@ class PruneArticleImagesCommand extends Command
     private function isReferenced(ArticleImage $image): bool
     {
         return Article::query()->whereIn('zenn_frontmatter->eyecatch', [$image->path, $image->url()])->exists()
+            || Book::query()->where('cover', $image->path)->exists()
             || ArticleTranslation::withTrashed()->where('content', 'like', "%{$image->path}%")->exists()
             || ArticleRevision::query()->where('content', 'like', "%{$image->path}%")->exists()
             || BookChapterTranslation::query()->where('content', 'like', "%{$image->path}%")->exists();

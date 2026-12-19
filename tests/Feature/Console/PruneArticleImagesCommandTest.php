@@ -2,6 +2,7 @@
 
 use App\Models\Article;
 use App\Models\ArticleImage;
+use App\Models\Book;
 use App\Models\BookChapter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -87,3 +88,14 @@ test('keeps images used only as article covers', function (bool $withPrefix) {
     $this->assertModelExists($image);
     Storage::disk('public')->assertExists($image->storagePath());
 })->with([false, true]);
+
+test('keeps images that a book cover references', function () {
+    $image = storedArticleImage(now()->subDays(8));
+    Book::factory()->create(['cover' => $image->path]);
+    $unused = storedArticleImage(now()->subDays(8));
+
+    $this->artisan('article-images:prune')->assertSuccessful();
+
+    $this->assertModelExists($image);
+    $this->assertModelMissing($unused);
+});

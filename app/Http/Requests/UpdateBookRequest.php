@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Book;
+use App\Support\ArticleEyecatch;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -15,6 +16,7 @@ class UpdateBookRequest extends FormRequest
         return [
             'title' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'min:12', 'max:50', 'regex:/\A[a-z0-9_-]+\z/', Rule::unique(Book::class, 'slug')->ignore($this->route('book'))],
+            'cover' => ['sometimes', 'nullable', 'string', 'max:255', 'regex:'.ArticleEyecatch::PATTERN],
             'summary' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'topics' => ['sometimes', 'array', 'list', 'max:5'],
             'topics.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],

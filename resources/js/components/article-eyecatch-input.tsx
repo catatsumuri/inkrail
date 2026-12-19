@@ -14,10 +14,12 @@ export default function ArticleEyecatchInput({
     defaultValue,
     error,
     onUploadingChange,
+    name = 'eyecatch',
 }: {
     defaultValue?: string | null;
     error?: string;
     onUploadingChange: (uploading: boolean) => void;
+    name?: string;
 }) {
     const { __ } = lang();
     const [value, setValue] = useState(defaultValue ?? '');
@@ -54,15 +56,15 @@ export default function ArticleEyecatchInput({
 
     return (
         <div className="grid max-w-3xl gap-3">
-            <Label htmlFor="eyecatch">{__('Cover image')}</Label>
+            <Label htmlFor={name}>{__('Cover image')}</Label>
             <Input
-                id="eyecatch"
-                name="eyecatch"
+                id={name}
+                name={name}
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
                 placeholder="image.png"
                 aria-invalid={Boolean(error)}
-                aria-describedby="eyecatch-help eyecatch-error"
+                aria-describedby={`${name}-help ${name}-error`}
                 className="min-w-48 flex-1"
             />
             <div
@@ -121,7 +123,7 @@ export default function ArticleEyecatchInput({
                 />
             </div>
             <p
-                id="eyecatch-help"
+                id={`${name}-help`}
                 className="text-sm leading-relaxed text-muted-foreground"
             >
                 {__(
@@ -136,7 +138,7 @@ export default function ArticleEyecatchInput({
                 />
             )}
             <InputError
-                id="eyecatch-error"
+                id={`${name}-error`}
                 message={error ?? upload.errors.image}
             />
         </div>

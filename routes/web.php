@@ -79,6 +79,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('books/{book}', [BookController::class, 'show'])->name('books.show');
     Route::get('books/{book}/edit', [BookController::class, 'edit'])->name('books.edit');
     Route::patch('books/{book}', [BookController::class, 'update'])->name('books.update');
+    Route::patch('books/{book}/cover', [BookController::class, 'updateCover'])->name('books.cover.update');
     Route::post('books/{book}/zenn', BookZennPushController::class)->name('books.zenn.push');
     Route::scopeBindings()->prefix('books/{book}/chapters')->name('books.chapters.')->group(function () {
         Route::get('create', [BookChapterController::class, 'create'])->name('create');

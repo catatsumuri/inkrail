@@ -5,6 +5,7 @@ import {
     chapter as chapterRoute,
     show,
 } from '@/actions/App/Http/Controllers/PublicBookController';
+import ArticleCover from '@/components/article-cover';
 import ArticleLanguageNotice from '@/components/article-language-notice';
 import ArticleWithToc from '@/components/article-with-toc';
 import SocialHead, { type SocialMetadata } from '@/components/social-head';
@@ -20,6 +21,7 @@ export default function PublicBookChapter({
     book: {
         title: string;
         slug: string;
+        cover_url: string | null;
         tocDepth: number;
         chapters: { title: string; slug: string; readable: boolean }[];
     };
@@ -48,6 +50,18 @@ export default function PublicBookChapter({
                         aria-label={__('Chapters')}
                         className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-3 overflow-y-auto pr-1"
                     >
+                        <Link
+                            href={show(book.slug, query)}
+                            aria-label={book.title}
+                            tabIndex={-1}
+                            className="block"
+                        >
+                            <ArticleCover
+                                src={book.cover_url}
+                                title={book.title}
+                                className="aspect-[5/7] w-28 rounded-md border"
+                            />
+                        </Link>
                         <Link
                             href={show(book.slug, query)}
                             className="block text-sm font-semibold break-words hover:underline"

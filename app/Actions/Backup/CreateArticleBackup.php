@@ -246,6 +246,10 @@ class CreateArticleBackup
             }
         }
 
+        foreach (DB::table('books')->whereNotNull('cover')->pluck('cover') as $cover) {
+            $scan($cover);
+        }
+
         foreach (DB::table('articles')->whereNotNull('zenn_frontmatter')->pluck('zenn_frontmatter') as $frontmatter) {
             $scan($frontmatter);
         }

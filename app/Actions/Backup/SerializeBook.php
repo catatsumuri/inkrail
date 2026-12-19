@@ -23,6 +23,7 @@ class SerializeBook
         return [
             'sync_id' => $book->sync_id,
             'slug' => $book->slug,
+            'cover' => $book->cover,
             'owner' => $usernames->get($book->user_id),
             'topics' => $book->topics !== null ? json_decode($book->topics, true) : [],
             'toc_depth' => $book->toc_depth,

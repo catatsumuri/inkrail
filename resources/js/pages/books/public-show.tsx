@@ -18,6 +18,7 @@ export default function PublicBookShow({
         title: string;
         slug: string;
         summary: string | null;
+        cover_url: string | null;
         topics: string[];
         price: number;
         resolvedLocale?: string;
@@ -47,34 +48,37 @@ export default function PublicBookShow({
                     <ArrowLeft aria-hidden="true" className="size-4" />
                     {__('Public books')}
                 </Link>
-                <header className="space-y-4">
+                <header className="flex flex-col gap-6 sm:flex-row">
                     <ArticleCover
+                        src={book.cover_url}
                         title={book.title}
-                        className="aspect-[16/6] rounded-2xl"
+                        className="aspect-[5/7] w-40 shrink-0 rounded-xl border"
                     />
-                    <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words sm:text-5xl">
-                        {book.title}
-                    </h1>
-                    {book.summary && (
-                        <p className="whitespace-pre-line text-muted-foreground">
-                            {book.summary}
+                    <div className="min-w-0 space-y-4">
+                        <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words sm:text-4xl">
+                            {book.title}
+                        </h1>
+                        {book.summary && (
+                            <p className="whitespace-pre-line text-muted-foreground">
+                                {book.summary}
+                            </p>
+                        )}
+                        {book.topics.length > 0 && (
+                            <div className="flex flex-wrap gap-2">
+                                {book.topics.map((topic) => (
+                                    <span
+                                        key={topic}
+                                        className="rounded-full border px-3 py-1 text-xs text-muted-foreground"
+                                    >
+                                        {topic}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+                        <p className="text-sm text-muted-foreground">
+                            {book.price === 0 ? __('Free') : `¥${book.price}`}
                         </p>
-                    )}
-                    {book.topics.length > 0 && (
-                        <div className="flex flex-wrap gap-2">
-                            {book.topics.map((topic) => (
-                                <span
-                                    key={topic}
-                                    className="rounded-full border px-3 py-1 text-xs text-muted-foreground"
-                                >
-                                    {topic}
-                                </span>
-                            ))}
-                        </div>
-                    )}
-                    <p className="text-sm text-muted-foreground">
-                        {book.price === 0 ? __('Free') : `¥${book.price}`}
-                    </p>
+                    </div>
                 </header>
                 <section aria-label={__('Chapters')}>
                     {book.chapters.length === 0 ? (
