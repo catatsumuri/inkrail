@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(RefreshDatabase::class);
 
@@ -37,4 +38,16 @@ test('the dashboard lists the top viewed articles and referrers of the user only
         ->where('analytics.topArticles.1.title', 'Low')
         ->has('analytics.topArticles', 2)
         ->where('analytics.topReferrers', [['host' => 'a.example', 'count' => 5], ['host' => 'b.example', 'count' => 1]]));
+});
+
+test('top articles are loaded without article bodies', function () {
+    $user = User::factory()->create();
+    $article = $user->articles()->create(['title' => 'Heavy', 'slug' => 'heavy', 'content' => 'BODY', 'is_published' => true]);
+    $article->forceFill(['page_views' => 1])->save();
+
+    DB::enableQueryLog();
+    $this->actingAs($user)->get(route('dashboard'))->assertInertia(fn ($page) => $page->where('analytics.topArticles.0.title', 'Heavy'));
+    $queries = collect(DB::getQueryLog())->pluck('query')->filter(fn ($sql) => str_contains($sql, 'from "article_translations"') || str_contains($sql, 'from `article_translations`'));
+
+    expect($queries->contains(fn ($sql) => ! str_contains($sql, 'content') && str_contains($sql, 'title')))->toBeTrue();
 });

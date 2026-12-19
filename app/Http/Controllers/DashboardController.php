@@ -67,6 +67,8 @@ class DashboardController extends Controller
 
         return [
             'topArticles' => array_values((clone $articles)->where('page_views', '>', 0)
+                ->select(['articles.id', 'articles.namespace_id', 'articles.page_views'])
+                ->with(['namespace', 'translations' => fn ($query) => $query->select(['id', 'article_id', 'locale', 'title'])])
                 ->orderByDesc('page_views')->orderBy('id')->limit(self::ANALYTICS_LIMIT)->get()
                 ->map(fn (Article $article): array => [
                     'id' => $article->id, 'title' => $article->title, 'page_views' => $article->page_views,
