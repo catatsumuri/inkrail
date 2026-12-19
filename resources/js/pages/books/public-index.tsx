@@ -17,6 +17,7 @@ type PublicBook = {
 
 export default function PublicBooksIndex({
     books,
+    forcedLocale,
     social,
 }: {
     books: {
@@ -25,9 +26,11 @@ export default function PublicBooksIndex({
         prev_page_url: string | null;
         next_page_url: string | null;
     };
+    forcedLocale: string | null;
     social: SocialMetadata;
 }) {
     const { __ } = lang();
+    const query = forcedLocale ? { query: { lang: forcedLocale } } : undefined;
 
     return (
         <>
@@ -54,7 +57,7 @@ export default function PublicBooksIndex({
                         {books.data.map((book) => (
                             <li key={book.slug} className="min-w-0">
                                 <Link
-                                    href={show(book.slug)}
+                                    href={show(book.slug, query)}
                                     className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-muted/15 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                                 >
                                     <ArticleCover

@@ -110,3 +110,14 @@ test('the table of contents and chapter pages load only the opened chapter\'s bo
 
     expect($bodies)->toBeEmpty();
 });
+
+test('the chosen language is handed to the pages and kept by pagination', function () {
+    Book::factory()->for(User::factory()->create())->count(21)->create(['is_published' => true]);
+    publicBook();
+
+    $this->get(route('public.books.index', ['lang' => 'en']))
+        ->assertInertia(fn ($page) => $page->where('forcedLocale', 'en')->where('books.next_page_url', fn (string $url) => str_contains($url, 'lang=en')));
+    $this->get(route('public.books.show', ['book' => 'public-book-01', 'lang' => 'en']))->assertInertia(fn ($page) => $page->where('forcedLocale', 'en'));
+    $this->get(route('public.books.chapter', ['book' => 'public-book-01', 'chapter' => 'chapter-1', 'lang' => 'en']))->assertInertia(fn ($page) => $page->where('forcedLocale', 'en'));
+    $this->get(route('public.books.show', 'public-book-01'))->assertInertia(fn ($page) => $page->where('forcedLocale', null));
+});

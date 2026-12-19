@@ -11,6 +11,7 @@ import SocialHead, { type SocialMetadata } from '@/components/social-head';
 
 export default function PublicBookShow({
     book,
+    forcedLocale,
     social,
 }: {
     book: {
@@ -27,9 +28,11 @@ export default function PublicBookShow({
             readable: boolean;
         }[];
     };
+    forcedLocale: string | null;
     social: SocialMetadata;
 }) {
     const { __ } = lang();
+    const query = forcedLocale ? { query: { lang: forcedLocale } } : undefined;
 
     return (
         <>
@@ -38,7 +41,7 @@ export default function PublicBookShow({
 
             <main className="mx-auto max-w-3xl space-y-8 px-6 pt-8 pb-20 sm:pt-12">
                 <Link
-                    href={index()}
+                    href={index(query)}
                     className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
                 >
                     <ArrowLeft aria-hidden="true" className="size-4" />
@@ -84,10 +87,10 @@ export default function PublicBookShow({
                                 <li key={chapter.slug}>
                                     {chapter.readable ? (
                                         <Link
-                                            href={chapterRoute([
-                                                book.slug,
-                                                chapter.slug,
-                                            ])}
+                                            href={chapterRoute(
+                                                [book.slug, chapter.slug],
+                                                query,
+                                            )}
                                             className="flex items-baseline gap-4 px-5 py-4 hover:bg-muted/30"
                                         >
                                             <span className="font-mono text-xs text-muted-foreground tabular-nums">

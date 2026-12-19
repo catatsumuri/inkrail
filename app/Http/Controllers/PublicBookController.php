@@ -13,12 +13,13 @@ class PublicBookController extends Controller
 {
     public function index(Request $request): Response
     {
-        $this->forceLocale($request);
+        $forcedLocale = $this->forceLocale($request);
 
         return Inertia::render('books/public-index', [
+            'forcedLocale' => $forcedLocale,
             'social' => $this->socialMetadata(__('Public books'), __('Books that bring chapters together.'), 'website', route('public.books.index')),
             'books' => Book::query()->publiclyVisible()->withCount('chapters')
-                ->latest('id')->paginate(20)->through(fn (Book $book): array => [
+                ->latest('id')->paginate(20)->withQueryString()->through(fn (Book $book): array => [
                     ...$book->only(['title', 'slug', 'summary', 'topics', 'price']),
                     'chapters_count' => $book->chapters_count,
                     ...$book->languageMetadata(),
@@ -28,9 +29,10 @@ class PublicBookController extends Controller
 
     public function show(Request $request, Book $book): Response
     {
-        $this->authorizeVisible($request, $book);
+        $forcedLocale = $this->authorizeVisible($request, $book);
 
         return Inertia::render('books/public-show', [
+            'forcedLocale' => $forcedLocale,
             'social' => $this->socialMetadata($book->title, (string) $book->summary, 'book', route('public.books.show', $book->slug)),
             'book' => [
                 ...$book->only(['title', 'slug', 'summary', 'topics', 'price']),
@@ -47,7 +49,7 @@ class PublicBookController extends Controller
 
     public function chapter(Request $request, Book $book, BookChapter $chapter): Response
     {
-        $this->authorizeVisible($request, $book);
+        $forcedLocale = $this->authorizeVisible($request, $book);
         abort_unless($this->isReadable($book, $chapter), 404);
 
         $chapters = $book->chapterOutline();
@@ -55,6 +57,7 @@ class PublicBookController extends Controller
         $link = fn (?BookChapter $other): ?array => $other === null || ! $this->isReadable($book, $other) ? null : ['title' => $other->title, 'slug' => $other->slug];
 
         return Inertia::render('books/public-chapter', [
+            'forcedLocale' => $forcedLocale,
             'social' => $this->socialMetadata($chapter->title.' | '.$book->title, (string) $book->summary, 'article', route('public.books.chapter', [$book->slug, $chapter->slug])),
             'book' => [
                 'title' => $book->title,
@@ -79,17 +82,22 @@ class PublicBookController extends Controller
         return $book->price === 0 || $chapter->free;
     }
 
-    private function authorizeVisible(Request $request, Book $book): void
+    private function authorizeVisible(Request $request, Book $book): ?string
     {
-        $this->forceLocale($request);
+        $locale = $this->forceLocale($request);
         abort_unless(Book::query()->publiclyVisible()->whereKey($book->getKey())->exists(), 404);
+
+        return $locale;
     }
 
-    private function forceLocale(Request $request): void
+    /** The language the reader asked for with ?lang=, which every link on the page has to carry on. */
+    private function forceLocale(Request $request): ?string
     {
         $locale = $request->validate(['lang' => ['nullable', Rule::in(config('articles.locales'))]])['lang'] ?? null;
         if ($locale !== null) {
             app()->setLocale($locale);
         }
+
+        return $locale;
     }
 }

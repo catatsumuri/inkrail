@@ -14,6 +14,7 @@ type ChapterLink = { title: string; slug: string } | null;
 export default function PublicBookChapter({
     book,
     chapter,
+    forcedLocale,
     social,
 }: {
     book: {
@@ -29,9 +30,11 @@ export default function PublicBookChapter({
         previous: ChapterLink;
         next: ChapterLink;
     };
+    forcedLocale: string | null;
     social: SocialMetadata;
 }) {
     const { __ } = lang();
+    const query = forcedLocale ? { query: { lang: forcedLocale } } : undefined;
 
     return (
         <>
@@ -45,7 +48,7 @@ export default function PublicBookChapter({
                         className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-3 overflow-y-auto pr-1"
                     >
                         <Link
-                            href={show(book.slug)}
+                            href={show(book.slug, query)}
                             className="block text-sm font-semibold break-words hover:underline"
                         >
                             {book.title}
@@ -64,10 +67,10 @@ export default function PublicBookChapter({
                                     <li key={item.slug}>
                                         {item.readable ? (
                                             <Link
-                                                href={chapterRoute([
-                                                    book.slug,
-                                                    item.slug,
-                                                ])}
+                                                href={chapterRoute(
+                                                    [book.slug, item.slug],
+                                                    query,
+                                                )}
                                                 className="block py-1 pl-3 break-words text-muted-foreground hover:text-foreground"
                                             >
                                                 {item.title}
@@ -85,7 +88,7 @@ export default function PublicBookChapter({
                 </aside>
                 <div className="min-w-0 space-y-8">
                     <Link
-                        href={show(book.slug)}
+                        href={show(book.slug, query)}
                         className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground lg:hidden"
                     >
                         <ArrowLeft aria-hidden="true" className="size-4" />
@@ -109,10 +112,10 @@ export default function PublicBookChapter({
                     >
                         {chapter.previous ? (
                             <Link
-                                href={chapterRoute([
-                                    book.slug,
-                                    chapter.previous.slug,
-                                ])}
+                                href={chapterRoute(
+                                    [book.slug, chapter.previous.slug],
+                                    query,
+                                )}
                                 className="inline-flex items-center gap-2 hover:underline"
                             >
                                 <ArrowLeft
@@ -126,10 +129,10 @@ export default function PublicBookChapter({
                         )}
                         {chapter.next && (
                             <Link
-                                href={chapterRoute([
-                                    book.slug,
-                                    chapter.next.slug,
-                                ])}
+                                href={chapterRoute(
+                                    [book.slug, chapter.next.slug],
+                                    query,
+                                )}
                                 className="inline-flex items-center gap-2 text-right hover:underline"
                             >
                                 {chapter.next.title}
