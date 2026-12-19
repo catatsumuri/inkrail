@@ -45,7 +45,7 @@ test('a chapter links to its neighbours in order', function () {
     publicBook();
 
     $this->get(route('public.books.chapter', ['public-book-01', 'chapter-1']))->assertOk()
-        ->assertInertia(fn ($page) => $page->component('books/public-chapter')->where('chapter.content', '本文1')->where('chapter.previous', null)->where('chapter.next.slug', 'chapter-2'));
+        ->assertInertia(fn ($page) => $page->component('books/public-chapter')->where('chapter.content', '本文1')->where('book.chapters.1.slug', 'chapter-2')->where('chapter.previous', null)->where('chapter.next.slug', 'chapter-2'));
     $this->get(route('public.books.chapter', ['public-book-01', 'chapter-3']))
         ->assertInertia(fn ($page) => $page->where('chapter.previous.slug', 'chapter-2')->where('chapter.next', null));
 });

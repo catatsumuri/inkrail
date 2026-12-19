@@ -1,6 +1,7 @@
 import { lang } from '@erag/lang-sync-inertia/react';
 import { Link } from '@inertiajs/react';
 import { show } from '@/actions/App/Http/Controllers/PublicBookController';
+import ArticleCover from '@/components/article-cover';
 import ArticleLanguageNotice from '@/components/article-language-notice';
 import PublicArticleHeader from '@/components/public-article-header';
 import SocialHead, { type SocialMetadata } from '@/components/social-head';
@@ -56,33 +57,41 @@ export default function PublicBooksIndex({
                                 <li key={book.slug} className="min-w-0">
                                     <Link
                                         href={show(book.slug)}
-                                        className="group flex h-full flex-col gap-3 rounded-2xl border bg-muted/15 p-6 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+                                        className="group flex h-full flex-col overflow-hidden rounded-2xl border bg-muted/15 transition-colors hover:bg-muted/30 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
                                     >
-                                        <ArticleLanguageNotice
-                                            resolvedLocale={book.resolvedLocale}
+                                        <ArticleCover
+                                            title={book.title}
+                                            className="aspect-[16/10]"
                                         />
-                                        <h2 className="font-serif text-2xl leading-snug break-words">
-                                            {book.title}
-                                        </h2>
-                                        {book.summary && (
-                                            <p className="line-clamp-3 text-sm text-muted-foreground">
-                                                {book.summary}
+                                        <div className="flex flex-1 flex-col gap-3 p-6">
+                                            <ArticleLanguageNotice
+                                                resolvedLocale={
+                                                    book.resolvedLocale
+                                                }
+                                            />
+                                            <h2 className="font-serif text-2xl leading-snug break-words">
+                                                {book.title}
+                                            </h2>
+                                            {book.summary && (
+                                                <p className="line-clamp-3 text-sm text-muted-foreground">
+                                                    {book.summary}
+                                                </p>
+                                            )}
+                                            <p className="mt-auto flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+                                                <span>
+                                                    {__(':count chapter(s)', {
+                                                        count: String(
+                                                            book.chapters_count,
+                                                        ),
+                                                    })}
+                                                </span>
+                                                <span>
+                                                    {book.price === 0
+                                                        ? __('Free')
+                                                        : `¥${book.price}`}
+                                                </span>
                                             </p>
-                                        )}
-                                        <p className="mt-auto flex flex-wrap gap-x-3 text-xs text-muted-foreground">
-                                            <span>
-                                                {__(':count chapter(s)', {
-                                                    count: String(
-                                                        book.chapters_count,
-                                                    ),
-                                                })}
-                                            </span>
-                                            <span>
-                                                {book.price === 0
-                                                    ? __('Free')
-                                                    : `¥${book.price}`}
-                                            </span>
-                                        </p>
+                                        </div>
                                     </Link>
                                 </li>
                             ))}

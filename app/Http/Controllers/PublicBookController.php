@@ -56,7 +56,15 @@ class PublicBookController extends Controller
 
         return Inertia::render('books/public-chapter', [
             'social' => $this->socialMetadata($chapter->title.' | '.$book->title, (string) $book->summary, 'article', route('public.books.chapter', [$book->slug, $chapter->slug])),
-            'book' => ['title' => $book->title, 'slug' => $book->slug],
+            'book' => [
+                'title' => $book->title,
+                'slug' => $book->slug,
+                'chapters' => $chapters->map(fn (BookChapter $other): array => [
+                    'title' => $other->title,
+                    'slug' => $other->slug,
+                    'readable' => $this->isReadable($book, $other),
+                ])->all(),
+            ],
             'chapter' => [
                 ...$chapter->only(['title', 'content', 'slug']),
                 'resolvedLocale' => $chapter->resolvedTranslation()?->locale,

@@ -5,6 +5,7 @@ import {
     chapter as chapterRoute,
     index,
 } from '@/actions/App/Http/Controllers/PublicBookController';
+import ArticleCover from '@/components/article-cover';
 import ArticleLanguageNotice from '@/components/article-language-notice';
 import PublicArticleHeader from '@/components/public-article-header';
 import SocialHead, { type SocialMetadata } from '@/components/social-head';
@@ -46,6 +47,10 @@ export default function PublicBookShow({
                         {__('Public books')}
                     </Link>
                     <header className="space-y-4">
+                        <ArticleCover
+                            title={book.title}
+                            className="aspect-[16/6] rounded-2xl"
+                        />
                         <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words sm:text-5xl">
                             {book.title}
                         </h1>
