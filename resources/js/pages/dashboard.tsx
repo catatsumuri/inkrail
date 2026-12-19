@@ -209,7 +209,9 @@ export default function Dashboard({
                         <CardHeader>
                             <CardTitle>{__('Top articles')}</CardTitle>
                             <CardDescription>
-                                {__('Your most viewed articles.')}
+                                {__(
+                                    'Your most viewed articles, by all-time total views.',
+                                )}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -244,7 +246,9 @@ export default function Dashboard({
                         <CardHeader>
                             <CardTitle>{__('Top referrers')}</CardTitle>
                             <CardDescription>
-                                {__('Sites your readers come from.')}
+                                {__(
+                                    'Sites your readers come from, by all-time total views.',
+                                )}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>

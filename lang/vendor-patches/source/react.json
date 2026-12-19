@@ -425,8 +425,8 @@
     "The article package unpacks to :size MiB, over the :limit MiB limit.": "The article package unpacks to :size MiB, over the :limit MiB limit.",
     "On this page": "On this page",
     "Top articles": "Top articles",
-    "Your most viewed articles.": "Your most viewed articles.",
+    "Your most viewed articles, by all-time total views.": "Your most viewed articles, by all-time total views.",
     "No views yet.": "No views yet.",
     "Top referrers": "Top referrers",
-    "Sites your readers come from.": "Sites your readers come from."
+    "Sites your readers come from, by all-time total views.": "Sites your readers come from, by all-time total views."
 }

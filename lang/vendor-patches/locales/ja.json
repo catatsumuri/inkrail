@@ -424,8 +424,8 @@
     "The article package unpacks to :size MiB, over the :limit MiB limit.": "記事パッケージは展開すると :size MiB になり、上限の :limit MiB を超えています。",
     "On this page": "目次",
     "Top articles": "人気の記事",
-    "Your most viewed articles.": "閲覧数の多い記事です。",
+    "Your most viewed articles, by all-time total views.": "閲覧数の累計が多い記事です。",
     "No views yet.": "閲覧はまだありません。",
     "Top referrers": "リファラ上位",
-    "Sites your readers come from.": "読者の流入元サイトです。"
+    "Sites your readers come from, by all-time total views.": "読者の流入元サイトです(累計の閲覧数)。"
 }
