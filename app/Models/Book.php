@@ -6,6 +6,7 @@ use Carbon\CarbonImmutable;
 use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,6 +69,23 @@ class Book extends Model
     public function chapters(): HasMany
     {
         return $this->hasMany(BookChapter::class)->orderBy('position')->orderBy('id');
+    }
+
+    /** @param Builder<Book> $query */
+    public function scopePubliclyVisible(Builder $query): void
+    {
+        $query->where('is_published', true)
+            ->where(fn (Builder $query) => $query->whereNull('published_at')->orWhere('published_at', '<=', now()))
+            ->when(config('app.demo_mode'), fn (Builder $query) => $query->whereRelation('user', 'is_showcase_owner', true));
+    }
+
+    /** @return array{resolvedLocale: string|null, availableLocales: list<string>} */
+    public function languageMetadata(): array
+    {
+        return [
+            'resolvedLocale' => $this->resolvedTranslation()?->locale,
+            'availableLocales' => array_values($this->translations->pluck('locale')->all()),
+        ];
     }
 
     public function resolvedTranslation(): ?BookTranslation

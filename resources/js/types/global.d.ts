@@ -14,6 +14,7 @@ declare module '@inertiajs/core' {
             locale: string;
             businessTimezone: string;
             articleLocales: string[];
+            publicIndexEnabled: boolean;
             auth: Auth;
             notifications: NotificationFeed;
             sidebarOpen: boolean;

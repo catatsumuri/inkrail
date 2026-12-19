@@ -45,6 +45,7 @@ class HandleInertiaRequests extends Middleware
             'demoMode' => (bool) config('app.demo_mode'),
             'locale' => fn (): string => app()->getLocale(),
             'businessTimezone' => config('app.business_timezone'),
+            'publicIndexEnabled' => (bool) config('articles.public_index_enabled'),
             'articleLocales' => config('articles.locales'),
             'auth' => [
                 'user' => $request->user(),

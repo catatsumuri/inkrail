@@ -5,6 +5,7 @@ import { Link, usePage } from '@inertiajs/react';
 import { ArrowRight, BookOpen, Languages, PenLine } from 'lucide-react';
 import { index as myArticles } from '@/actions/App/Http/Controllers/ArticleController';
 import { index as publicArticles } from '@/actions/App/Http/Controllers/PublicArticleController';
+import { index as publicBooks } from '@/actions/App/Http/Controllers/PublicBookController';
 import { Button } from '@/components/ui/button';
 import AppLogoIcon from '@/components/app-logo-icon';
 import DemoNotice from '@/components/demo-notice';
@@ -15,9 +16,11 @@ import { register } from '@/routes';
 
 export default function Welcome({
     publicIndexEnabled,
+    hasPublicBooks,
     social,
 }: {
     publicIndexEnabled: boolean;
+    hasPublicBooks: boolean;
     social: SocialMetadata;
 }) {
     const { auth, features } = usePage().props;
@@ -41,6 +44,13 @@ export default function Welcome({
                             <Button asChild variant="ghost">
                                 <Link href={publicArticles()}>
                                     {__('Public articles')}
+                                </Link>
+                            </Button>
+                        )}
+                        {hasPublicBooks && (
+                            <Button asChild variant="ghost">
+                                <Link href={publicBooks()}>
+                                    {__('Public books')}
                                 </Link>
                             </Button>
                         )}
