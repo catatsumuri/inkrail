@@ -35,7 +35,7 @@ class PublicBookController extends Controller
             'book' => [
                 ...$book->only(['title', 'slug', 'summary', 'topics', 'price']),
                 ...$book->languageMetadata(),
-                'chapters' => $book->chapters->map(fn (BookChapter $chapter): array => [
+                'chapters' => $book->chapterOutline()->map(fn (BookChapter $chapter): array => [
                     'title' => $chapter->title,
                     'slug' => $chapter->slug,
                     'free' => $chapter->free,
@@ -50,7 +50,7 @@ class PublicBookController extends Controller
         $this->authorizeVisible($request, $book);
         abort_unless($this->isReadable($book, $chapter), 404);
 
-        $chapters = $book->chapters->values();
+        $chapters = $book->chapterOutline();
         $position = $chapters->search(fn (BookChapter $candidate): bool => $candidate->is($chapter));
         $link = fn (?BookChapter $other): ?array => $other === null || ! $this->isReadable($book, $other) ? null : ['title' => $other->title, 'slug' => $other->slug];
 

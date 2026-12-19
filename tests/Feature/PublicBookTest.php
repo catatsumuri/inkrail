@@ -4,6 +4,7 @@ use App\Models\Book;
 use App\Models\BookChapter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 
 uses(LazilyRefreshDatabase::class);
 
@@ -96,4 +97,16 @@ test('the welcome page offers books only when one is public', function () {
 
     publicBook();
     $this->get(route('home'))->assertInertia(fn ($page) => $page->where('hasPublicBooks', true));
+});
+
+test('the table of contents and chapter pages load only the opened chapter\'s body', function () {
+    publicBook();
+
+    DB::enableQueryLog();
+    $this->get(route('public.books.show', 'public-book-01'))->assertOk();
+    $this->get(route('public.books.chapter', ['public-book-01', 'chapter-2']))->assertOk();
+    $bodies = collect(DB::getQueryLog())->pluck('query')
+        ->filter(fn (string $sql): bool => str_contains($sql, 'from "book_chapter_translations"') && preg_match('/"book_chapter_id" in \\([^)]*,/', $sql) === 1 && ! str_contains($sql, '"book_chapter_id", "locale", "title"'));
+
+    expect($bodies)->toBeEmpty();
 });
