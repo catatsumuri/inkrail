@@ -1,24 +1,24 @@
-import { Head, Link, router, setLayoutProps } from "@inertiajs/react";
-import { lang } from "@erag/lang-sync-inertia/react";
-import { Download, Files, LoaderCircle } from "lucide-react";
-import { useRef, useState } from "react";
-import { index, show } from "@/actions/App/Http/Controllers/ArticleController";
-import SandboxImportController from "@/actions/App/Http/Controllers/SandboxImportController";
-import ZennImportController from "@/actions/App/Http/Controllers/ZennImportController";
+import { Head, Link, router, setLayoutProps } from '@inertiajs/react';
+import { lang } from '@erag/lang-sync-inertia/react';
+import { Download, Files, LoaderCircle } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { index, show } from '@/actions/App/Http/Controllers/ArticleController';
+import SandboxImportController from '@/actions/App/Http/Controllers/SandboxImportController';
+import ZennImportController from '@/actions/App/Http/Controllers/ZennImportController';
 import ArticleBackupsCard, {
     type ArticleBackups,
-} from "@/components/article-backups";
+} from '@/components/article-backups';
 import LinkedArticles, {
     type LinkedArticlePage,
-} from "@/components/linked-articles";
-import { Button } from "@/components/ui/button";
+} from '@/components/linked-articles';
+import { Button } from '@/components/ui/button';
 import {
     Card,
     CardContent,
     CardDescription,
     CardHeader,
     CardTitle,
-} from "@/components/ui/card";
+} from '@/components/ui/card';
 import {
     Dialog,
     DialogClose,
@@ -26,16 +26,20 @@ import {
     DialogDescription,
     DialogFooter,
     DialogTitle,
-} from "@/components/ui/dialog";
+} from '@/components/ui/dialog';
 import {
     Tooltip,
     TooltipContent,
     TooltipTrigger,
-} from "@/components/ui/tooltip";
-import { dashboard } from "@/routes";
+} from '@/components/ui/tooltip';
+import { dashboard } from '@/routes';
 
 type ImportStatus =
-    "created" | "updated" | "unchanged" | "conflict" | "invalid";
+    | 'created'
+    | 'updated'
+    | 'unchanged'
+    | 'conflict'
+    | 'invalid';
 type ImportResult = Record<ImportStatus, number> & {
     items: { path: string; status: ImportStatus }[];
 };
@@ -49,11 +53,11 @@ type Zenn = {
 };
 
 const resultLabels: Record<ImportStatus, string> = {
-    created: "Imported",
-    updated: "Updated",
-    unchanged: "GitHub unchanged",
-    conflict: "Conflict — kept local article",
-    invalid: "Invalid file — skipped",
+    created: 'Imported',
+    updated: 'Updated',
+    unchanged: 'GitHub unchanged',
+    conflict: 'Conflict — kept local article',
+    invalid: 'Invalid file — skipped',
 };
 
 type Analytics = {
@@ -72,11 +76,11 @@ export default function Dashboard({
 }) {
     const { __ } = lang();
     const [importDialogOpen, setImportDialogOpen] = useState(false);
-    const [importTarget, setImportTarget] = useState<"articles" | "sandbox">(
-        "articles",
+    const [importTarget, setImportTarget] = useState<'articles' | 'sandbox'>(
+        'articles',
     );
-    const [resultTarget, setResultTarget] = useState<"articles" | "sandbox">(
-        "articles",
+    const [resultTarget, setResultTarget] = useState<'articles' | 'sandbox'>(
+        'articles',
     );
     const [importing, setImporting] = useState(false);
     const [importSucceeded, setImportSucceeded] = useState(false);
@@ -84,7 +88,7 @@ export default function Dashboard({
     const [importResult, setImportResult] = useState<ImportResult | null>(null);
     const cancelImportRef = useRef<HTMLButtonElement>(null);
 
-    function openImport(target: "articles" | "sandbox") {
+    function openImport(target: 'articles' | 'sandbox') {
         setImportTarget(target);
         setImportLogs([]);
         setImportSucceeded(false);
@@ -100,18 +104,18 @@ export default function Dashboard({
         let imported = false;
         try {
             const token = document.cookie
-                .split("; ")
-                .find((cookie) => cookie.startsWith("XSRF-TOKEN="))
+                .split('; ')
+                .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
                 ?.slice(11);
             const response = await fetch(
-                importTarget === "sandbox"
+                importTarget === 'sandbox'
                     ? SandboxImportController.url()
                     : ZennImportController.url(),
                 {
-                    method: "POST",
+                    method: 'POST',
                     headers: {
-                        Accept: "text/event-stream",
-                        "X-XSRF-TOKEN": decodeURIComponent(token ?? ""),
+                        Accept: 'text/event-stream',
+                        'X-XSRF-TOKEN': decodeURIComponent(token ?? ''),
                     },
                 },
             );
@@ -119,25 +123,25 @@ export default function Dashboard({
                 !response.ok ||
                 !response.body ||
                 !response.headers
-                    .get("content-type")
-                    ?.includes("text/event-stream")
+                    .get('content-type')
+                    ?.includes('text/event-stream')
             )
                 throw new Error();
             const reader = response.body
                 .pipeThrough(new TextDecoderStream())
                 .getReader();
-            let buffer = "";
+            let buffer = '';
             read: for (;;) {
                 const { value, done } = await reader.read();
                 if (done) break;
                 buffer += value;
                 let boundary;
-                while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+                while ((boundary = buffer.indexOf('\n\n')) >= 0) {
                     const frame = buffer.slice(0, boundary);
                     buffer = buffer.slice(boundary + 2);
                     const data = frame
-                        .split("\n")
-                        .find((line) => line.startsWith("data: "));
+                        .split('\n')
+                        .find((line) => line.startsWith('data: '));
                     if (!data) continue;
                     const entry = JSON.parse(data.slice(6)) as {
                         message: string;
@@ -150,9 +154,9 @@ export default function Dashboard({
                         ...logs,
                         `${new Date(entry.time).toLocaleTimeString()} ${__(entry.message, entry.replace)}`,
                     ]);
-                    if (frame.startsWith("event: result")) {
+                    if (frame.startsWith('event: result')) {
                         complete = true;
-                        if (entry.status === "imported" && entry.result) {
+                        if (entry.status === 'imported' && entry.result) {
                             imported = true;
                             setImportResult(entry.result);
                             setResultTarget(importTarget);
@@ -167,12 +171,12 @@ export default function Dashboard({
         } catch {
             setImportLogs((logs) => [
                 ...logs,
-                __("Could not confirm the import result."),
+                __('Could not confirm the import result.'),
             ]);
         } finally {
             setImporting(false);
             if (imported) {
-                router.reload({ only: ["zenn"] });
+                router.reload({ only: ['zenn'] });
             }
         }
     }
@@ -182,7 +186,7 @@ export default function Dashboard({
     setLayoutProps({
         breadcrumbs: [
             {
-                title: __("Dashboard"),
+                title: __('Dashboard'),
                 href: dashboard(),
             },
         ],
@@ -190,22 +194,22 @@ export default function Dashboard({
 
     return (
         <>
-            <Head title={__("Dashboard")} />
+            <Head title={__('Dashboard')} />
             <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
                 <header className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-3xl font-semibold tracking-tight">
-                        {__("Dashboard")}
+                        {__('Dashboard')}
                     </h1>
                     <Button asChild variant="outline">
-                        <Link href={index()}>{__("My articles")}</Link>
+                        <Link href={index()}>{__('My articles')}</Link>
                     </Button>
                 </header>
                 <div className="grid gap-6 md:grid-cols-2">
                     <Card>
                         <CardHeader>
-                            <CardTitle>{__("Top articles")}</CardTitle>
+                            <CardTitle>{__('Top articles')}</CardTitle>
                             <CardDescription>
-                                {__("Your most viewed articles.")}
+                                {__('Your most viewed articles.')}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -222,25 +226,25 @@ export default function Dashboard({
                                             >
                                                 {article.title}
                                             </Link>
-                                            <span className="tabular-nums text-muted-foreground">
-                                                {article.page_views.toLocaleString()}{" "}
-                                                {__("views")}
+                                            <span className="text-muted-foreground tabular-nums">
+                                                {article.page_views.toLocaleString()}{' '}
+                                                {__('views')}
                                             </span>
                                         </li>
                                     ))}
                                 </ol>
                             ) : (
                                 <p className="text-sm text-muted-foreground">
-                                    {__("No views yet.")}
+                                    {__('No views yet.')}
                                 </p>
                             )}
                         </CardContent>
                     </Card>
                     <Card>
                         <CardHeader>
-                            <CardTitle>{__("Top referrers")}</CardTitle>
+                            <CardTitle>{__('Top referrers')}</CardTitle>
                             <CardDescription>
-                                {__("Sites your readers come from.")}
+                                {__('Sites your readers come from.')}
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -254,7 +258,7 @@ export default function Dashboard({
                                             <span className="truncate">
                                                 {referrer.host}
                                             </span>
-                                            <span className="tabular-nums text-muted-foreground">
+                                            <span className="text-muted-foreground tabular-nums">
                                                 {referrer.count.toLocaleString()}
                                             </span>
                                         </li>
@@ -262,7 +266,7 @@ export default function Dashboard({
                                 </ol>
                             ) : (
                                 <p className="text-sm text-muted-foreground">
-                                    {__("No referrer data yet.")}
+                                    {__('No referrer data yet.')}
                                 </p>
                             )}
                         </CardContent>
@@ -272,10 +276,10 @@ export default function Dashboard({
                     <>
                         <Card>
                             <CardHeader>
-                                <CardTitle>{__("GitHub sync")}</CardTitle>
+                                <CardTitle>{__('GitHub sync')}</CardTitle>
                                 <CardDescription>
                                     {__(
-                                        "Import Japanese articles from GitHub. Articles edited locally are kept when changes conflict. Importing never writes to GitHub.",
+                                        'Import Japanese articles from GitHub. Articles edited locally are kept when changes conflict. Importing never writes to GitHub.',
                                     )}
                                 </CardDescription>
                             </CardHeader>
@@ -284,7 +288,7 @@ export default function Dashboard({
                                     <dl className="grid gap-4 rounded-lg bg-muted/50 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                                         <div className="min-w-0 space-y-1">
                                             <dt className="text-xs text-muted-foreground">
-                                                {__("Repository")}
+                                                {__('Repository')}
                                             </dt>
                                             <dd className="text-sm font-medium break-all">
                                                 {zenn.repository}
@@ -292,7 +296,7 @@ export default function Dashboard({
                                         </div>
                                         <div className="space-y-1">
                                             <dt className="text-xs text-muted-foreground">
-                                                {__("Branch")}
+                                                {__('Branch')}
                                             </dt>
                                             <dd className="font-mono text-sm">
                                                 {zenn.branch}
@@ -301,18 +305,18 @@ export default function Dashboard({
                                     </dl>
                                 ) : (
                                     <p className="text-sm text-muted-foreground">
-                                        {__("GitHub sync is not configured.")}
+                                        {__('GitHub sync is not configured.')}
                                     </p>
                                 )}
                                 <div className="grid gap-4 md:grid-cols-2">
                                     <section className="flex min-w-0 flex-col gap-4 rounded-lg border p-5">
                                         <div className="space-y-2">
                                             <h2 className="font-semibold">
-                                                {__("Articles")}
+                                                {__('Articles')}
                                             </h2>
                                             <p className="text-sm text-muted-foreground">
                                                 {__(
-                                                    "Import Japanese articles from articles/ and public images from images/. Published articles will also be public in InkRail.",
+                                                    'Import Japanese articles from articles/ and public images from images/. Published articles will also be public in InkRail.',
                                                 )}
                                             </p>
                                         </div>
@@ -324,11 +328,11 @@ export default function Dashboard({
                                                     importing
                                                 }
                                                 onClick={() =>
-                                                    openImport("articles")
+                                                    openImport('articles')
                                                 }
                                             >
                                                 <Download aria-hidden="true" />
-                                                {__("Import articles")}
+                                                {__('Import articles')}
                                             </Button>
                                         </div>
                                     </section>
@@ -339,7 +343,7 @@ export default function Dashboard({
                                             </h2>
                                             <p className="text-sm text-muted-foreground">
                                                 {__(
-                                                    "Import Markdown files from sandbox/ and public images from images/.",
+                                                    'Import Markdown files from sandbox/ and public images from images/.',
                                                 )}
                                             </p>
                                         </div>
@@ -350,24 +354,24 @@ export default function Dashboard({
                                                     importing
                                                 }
                                                 onClick={() =>
-                                                    openImport("sandbox")
+                                                    openImport('sandbox')
                                                 }
                                             >
                                                 <Download aria-hidden="true" />
-                                                {__("Import into sandbox")}
+                                                {__('Import into sandbox')}
                                             </Button>
                                             <Button asChild variant="outline">
                                                 <Link
                                                     href={index({
                                                         query: {
                                                             namespace:
-                                                                "sandbox",
+                                                                'sandbox',
                                                         },
                                                     })}
                                                 >
                                                     <Files aria-hidden="true" />
                                                     {__(
-                                                        "View sandbox articles",
+                                                        'View sandbox articles',
                                                     )}
                                                 </Link>
                                             </Button>
@@ -398,9 +402,9 @@ export default function Dashboard({
                             >
                                 <DialogTitle>
                                     {__(
-                                        importTarget === "sandbox"
-                                            ? "Import sandbox documents from this repository?"
-                                            : "Import articles from this repository?",
+                                        importTarget === 'sandbox'
+                                            ? 'Import sandbox documents from this repository?'
+                                            : 'Import articles from this repository?',
                                     )}
                                 </DialogTitle>
                                 <DialogDescription asChild>
@@ -410,16 +414,16 @@ export default function Dashboard({
                                         </p>
                                         <p>
                                             {__(
-                                                importTarget === "sandbox"
-                                                    ? "Markdown files under sandbox/ and images under images/ will be imported. Existing documents without local changes may be updated. Conflicting documents will be skipped."
-                                                    : "New articles will be added to your account. Linked articles without local changes may be updated. Conflicting articles will be skipped.",
+                                                importTarget === 'sandbox'
+                                                    ? 'Markdown files under sandbox/ and images under images/ will be imported. Existing documents without local changes may be updated. Conflicting documents will be skipped.'
+                                                    : 'New articles will be added to your account. Linked articles without local changes may be updated. Conflicting articles will be skipped.',
                                             )}
                                         </p>
                                         <p>
                                             {__(
-                                                importTarget === "sandbox"
-                                                    ? "Imported sandbox documents stay private in InkRail. Images are publicly accessible. This operation does not write to GitHub."
-                                                    : "Published articles and imported images are public in InkRail. This operation does not write to GitHub.",
+                                                importTarget === 'sandbox'
+                                                    ? 'Imported sandbox documents stay private in InkRail. Images are publicly accessible. This operation does not write to GitHub.'
+                                                    : 'Published articles and imported images are public in InkRail. This operation does not write to GitHub.',
                                             )}
                                         </p>
                                     </div>
@@ -429,7 +433,7 @@ export default function Dashboard({
                                     aria-live="polite"
                                     className="max-h-72 overflow-auto text-xs whitespace-pre-wrap"
                                 >
-                                    {importLogs.join("\n")}
+                                    {importLogs.join('\n')}
                                 </pre>
                                 <DialogFooter className="gap-2">
                                     <DialogClose asChild>
@@ -441,8 +445,8 @@ export default function Dashboard({
                                         >
                                             {__(
                                                 importLogs.length > 0
-                                                    ? "Close"
-                                                    : "Cancel",
+                                                    ? 'Close'
+                                                    : 'Cancel',
                                             )}
                                         </Button>
                                     </DialogClose>
@@ -459,10 +463,10 @@ export default function Dashboard({
                                         )}
                                         {__(
                                             importing
-                                                ? "Importing articles…"
+                                                ? 'Importing articles…'
                                                 : importLogs.length > 0
-                                                  ? "Retry importing"
-                                                  : "Start importing",
+                                                  ? 'Retry importing'
+                                                  : 'Start importing',
                                         )}
                                     </Button>
                                 </DialogFooter>
@@ -475,14 +479,14 @@ export default function Dashboard({
                             >
                                 <h2 className="font-semibold">
                                     {__(
-                                        resultTarget === "sandbox"
-                                            ? "Sandbox import results"
-                                            : "Import results",
+                                        resultTarget === 'sandbox'
+                                            ? 'Sandbox import results'
+                                            : 'Import results',
                                     )}
                                 </h2>
                                 <p className="text-sm text-muted-foreground">
                                     {__(
-                                        "Imported: :created · Updated: :updated · GitHub unchanged: :unchanged · Conflicts: :conflict · Invalid: :invalid",
+                                        'Imported: :created · Updated: :updated · GitHub unchanged: :unchanged · Conflicts: :conflict · Invalid: :invalid',
                                         {
                                             created: result.created,
                                             updated: result.updated,
@@ -496,7 +500,7 @@ export default function Dashboard({
                                     result.invalid > 0) && (
                                     <p className="text-sm">
                                         {__(
-                                            "Conflicting and invalid articles were skipped. Review them before retrying.",
+                                            'Conflicting and invalid articles were skipped. Review them before retrying.',
                                         )}
                                     </p>
                                 )}
@@ -526,10 +530,10 @@ export default function Dashboard({
                 ) : (
                     <Card>
                         <CardHeader>
-                            <CardTitle>{__("GitHub sync")}</CardTitle>
+                            <CardTitle>{__('GitHub sync')}</CardTitle>
                             <CardDescription>
                                 {__(
-                                    "GitHub sync is disabled for this account.",
+                                    'GitHub sync is disabled for this account.',
                                 )}
                             </CardDescription>
                         </CardHeader>
@@ -541,18 +545,18 @@ export default function Dashboard({
                                         className="cursor-help rounded-sm text-left text-sm text-muted-foreground underline decoration-dotted underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                                     >
                                         {__(
-                                            "GitHub sync requires a verified, non-sandbox account authorized by an administrator.",
+                                            'GitHub sync requires a verified, non-sandbox account authorized by an administrator.',
                                         )}
                                     </button>
                                 </TooltipTrigger>
                                 <TooltipContent className="max-w-sm space-y-2">
                                     <ul className="list-disc space-y-2 pl-4">
                                         {[
-                                            "The user record must have a non-null email_verified_at value.",
-                                            "The user record must have is_sandbox set to false.",
-                                            "Set ZENN_PUBLISHERS in .env to a comma-separated list containing your username, not your email address. Matching is case-insensitive.",
-                                            "GitHub sync also requires ZENN_GITHUB_TOKEN, ZENN_GITHUB_REPOSITORY (owner/repository), and ZENN_GITHUB_BRANCH (defaults to main) in .env.",
-                                            "Refresh the configuration cache after changing environment settings if configuration caching is enabled.",
+                                            'The user record must have a non-null email_verified_at value.',
+                                            'The user record must have is_sandbox set to false.',
+                                            'Set ZENN_PUBLISHERS in .env to a comma-separated list containing your username, not your email address. Matching is case-insensitive.',
+                                            'GitHub sync also requires ZENN_GITHUB_TOKEN, ZENN_GITHUB_REPOSITORY (owner/repository), and ZENN_GITHUB_BRANCH (defaults to main) in .env.',
+                                            'Refresh the configuration cache after changing environment settings if configuration caching is enabled.',
                                         ].map((detail) => (
                                             <li key={detail}>{__(detail)}</li>
                                         ))}
@@ -561,7 +565,7 @@ export default function Dashboard({
                             </Tooltip>
                             <Button type="button" disabled>
                                 <Download aria-hidden="true" />
-                                {__("Import from GitHub")}
+                                {__('Import from GitHub')}
                             </Button>
                         </CardContent>
                     </Card>
