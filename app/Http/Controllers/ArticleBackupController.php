@@ -115,12 +115,18 @@ class ArticleBackupController extends Controller
             }
         }
 
-        ($this->logSecurityEvent)('articles.backup_restored', $request->user(), ['filename' => $filename, 'articles' => $result['articles']]);
+        ($this->logSecurityEvent)('articles.backup_restored', $request->user(), ['filename' => $filename, 'articles' => $result['articles'], 'books' => $result['books']]);
         $message = __('Restored :count article(s) from the backup.', ['count' => $result['articles']]);
+        if ($result['books'] > 0) {
+            $message .= ' '.__(':count book(s) were also restored.', ['count' => $result['books']]);
+        }
+        if ($result['skipped_book_github_files'] > 0) {
+            $message .= ' '.__(':count book GitHub file record(s) from another environment were not restored.', ['count' => $result['skipped_book_github_files']]);
+        }
         if ($result['skipped_github_sources'] > 0) {
             $message .= ' '.__(':count Sandbox GitHub source link(s) from another environment were not restored.', ['count' => $result['skipped_github_sources']]);
         }
-        Inertia::flash('toast', ['type' => $result['skipped_github_sources'] > 0 ? 'warning' : 'success', 'message' => $message]);
+        Inertia::flash('toast', ['type' => $result['skipped_github_sources'] + $result['skipped_book_github_files'] > 0 ? 'warning' : 'success', 'message' => $message]);
 
         return to_route('dashboard');
     }

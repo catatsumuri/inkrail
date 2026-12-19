@@ -21,6 +21,8 @@ class DatabaseSeeder extends Seeder
             'username' => 'test',
         ]);
 
+        $this->call(BookSeeder::class);
+
         if (! config('app.demo_mode')) {
             return;
         }

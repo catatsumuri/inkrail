@@ -2,6 +2,7 @@
 
 use App\Models\Article;
 use App\Models\ArticleImage;
+use App\Models\BookChapter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Storage;
@@ -48,6 +49,19 @@ test('keeps images that an article translation references', function () {
 
     $this->assertModelExists($image);
     Storage::disk('public')->assertExists($image->storagePath());
+});
+
+test('keeps images that only a book chapter references', function () {
+    $image = storedArticleImage(now()->subDays(8));
+    $chapter = BookChapter::factory()->create();
+    $chapter->replaceTranslations(['ja' => ['title' => '章', 'content' => "![図]({$image->url()})"]]);
+    $unused = storedArticleImage(now()->subDays(8));
+
+    $this->artisan('article-images:prune')->assertSuccessful();
+
+    $this->assertModelExists($image);
+    Storage::disk('public')->assertExists($image->storagePath());
+    $this->assertModelMissing($unused);
 });
 
 test('keeps images that only an earlier revision references', function () {

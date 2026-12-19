@@ -7,6 +7,9 @@ use App\Http\Controllers\ArticleFeedController;
 use App\Http\Controllers\ArticleHistoryController;
 use App\Http\Controllers\ArticleImageController;
 use App\Http\Controllers\ArticlePackageController;
+use App\Http\Controllers\BookChapterController;
+use App\Http\Controllers\BookController;
+use App\Http\Controllers\BookZennPushController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeleteNotificationController;
 use App\Http\Controllers\HomeController;
@@ -64,6 +67,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('articles/import', [ArticlePackageController::class, 'import'])->middleware('throttle:10,1')->name('articles.package.import');
     Route::get('articles/{article}/package', [ArticlePackageController::class, 'export'])->middleware('throttle:30,1')->name('articles.package.export');
     Route::resource('articles', ArticleController::class);
+
+    Route::get('books', [BookController::class, 'index'])->name('books.index');
+    Route::get('books/create', [BookController::class, 'create'])->name('books.create');
+    Route::post('books', [BookController::class, 'store'])->name('books.store');
+    Route::get('books/{book}', [BookController::class, 'show'])->name('books.show');
+    Route::get('books/{book}/edit', [BookController::class, 'edit'])->name('books.edit');
+    Route::patch('books/{book}', [BookController::class, 'update'])->name('books.update');
+    Route::post('books/{book}/zenn', BookZennPushController::class)->name('books.zenn.push');
+    Route::scopeBindings()->prefix('books/{book}/chapters')->name('books.chapters.')->group(function () {
+        Route::get('create', [BookChapterController::class, 'create'])->name('create');
+        Route::post('/', [BookChapterController::class, 'store'])->name('store');
+        Route::patch('order', [BookChapterController::class, 'reorder'])->name('reorder');
+        Route::get('{chapter}/edit', [BookChapterController::class, 'edit'])->name('edit');
+        Route::patch('{chapter}', [BookChapterController::class, 'update'])->name('update');
+        Route::delete('{chapter}', [BookChapterController::class, 'destroy'])->name('destroy');
+    });
 
     Route::get('dashboard', DashboardController::class)->withoutMiddleware('verified')->name('dashboard');
     Route::post('zenn/import', ZennImportController::class)->middleware('throttle:6,1')->name('zenn.import');

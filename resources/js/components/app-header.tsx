@@ -1,8 +1,9 @@
 import LocaleSwitcher from '@/components/locale-switcher';
 import { Link, usePage } from '@inertiajs/react';
 import { lang } from '@erag/lang-sync-inertia/react';
-import { BookOpen, LayoutGrid, Menu, Search } from 'lucide-react';
+import { BookOpen, FileText, LayoutGrid, Menu, Search } from 'lucide-react';
 import { index as articlesIndex } from '@/actions/App/Http/Controllers/ArticleController';
+import { index as booksIndex } from '@/actions/App/Http/Controllers/BookController';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Breadcrumbs } from '@/components/breadcrumbs';
@@ -47,6 +48,11 @@ const mainNavItems: NavItem[] = [
     {
         title: 'Articles',
         href: articlesIndex(),
+        icon: FileText,
+    },
+    {
+        title: 'Books',
+        href: booksIndex(),
         icon: BookOpen,
     },
 ];
