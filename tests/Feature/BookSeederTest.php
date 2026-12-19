@@ -1,10 +1,12 @@
 <?php
 
+use App\Models\ArticleImage;
 use App\Models\Book;
 use App\Models\BookChapter;
 use App\Models\User;
 use Database\Seeders\BookSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
@@ -40,4 +42,24 @@ test('the database seeder also seeds the books', function () {
     $this->seed();
 
     expect(Book::count())->toBe(2);
+});
+
+test('the first sample book has a stored cover and an illustrated chapter, the second has no cover', function () {
+    User::factory()->create(['email' => 'test@example.com']);
+
+    $this->seed(BookSeeder::class);
+    $this->seed(BookSeeder::class);
+
+    $book = Book::where('slug', 'getting-started-with-inkrail')->firstOrFail();
+    expect($book->cover)->toMatch('/\A[0-9a-f]{64}\.png\z/')
+        ->and(Book::where('slug', 'advanced-markdown-patterns')->value('cover'))->toBeNull();
+    Storage::disk(ArticleImage::disk())->assertExists('article-images/'.$book->cover);
+    $this->assertDatabaseCount('article_images', 2);
+    $intro = $book->chapters()->where('slug', 'introduction')->firstOrFail();
+    foreach (['en', 'ja'] as $locale) {
+        $content = $intro->translations->firstWhere('locale', $locale)->content;
+        expect($content)->toContain('![InkRail](/images/');
+        preg_match('~/images/([0-9a-f]{64}\.png)~', $content, $match);
+        Storage::disk(ArticleImage::disk())->assertExists('article-images/'.$match[1]);
+    }
 });

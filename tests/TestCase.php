@@ -2,7 +2,9 @@
 
 namespace Tests;
 
+use App\Models\ArticleImage;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Facades\Storage;
 use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
@@ -17,6 +19,9 @@ abstract class TestCase extends BaseTestCase
             'services.alerts.mail_to' => null,
             'services.alerts.slack_webhook_url' => null,
         ]);
+
+        // Seeders store sample images, and tests must not write into the developer's storage.
+        Storage::fake(ArticleImage::disk());
     }
 
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void

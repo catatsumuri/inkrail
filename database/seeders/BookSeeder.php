@@ -2,21 +2,28 @@
 
 namespace Database\Seeders;
 
+use App\Actions\StoreArticleImage;
+use App\Models\ArticleImage;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Http\UploadedFile;
 
 /**
  * Sample books for the development user. Safe to run repeatedly: books and
  * chapters are matched by slug and existing rows are left untouched.
+ * The first book has a cover and an illustrated first chapter to try images with; the second has no cover.
  */
 class BookSeeder extends Seeder
 {
     public function run(): void
     {
         $user = User::where('email', 'test@example.com')->firstOrFail();
+        $cover = $this->image($user, 'book-cover.png');
+        $illustration = $this->image($user, 'chapter-image.png');
 
         foreach ($this->books() as $data) {
             $book = $user->books()->firstOrCreate(['slug' => $data['slug']], [
+                'cover' => $data['cover'] ? $cover->path : null,
                 'topics' => $data['topics'],
                 'toc_depth' => $data['toc_depth'],
                 'price' => $data['price'],
@@ -33,10 +40,19 @@ class BookSeeder extends Seeder
                     ['free' => $chapterData['free']],
                 );
                 foreach ($chapterData['translations'] as $locale => $translation) {
+                    if ($chapterData['illustrated'] ?? false) {
+                        $translation['content'] .= "\n![InkRail](/images/{$illustration->path})\n";
+                    }
                     $chapter->translations()->firstOrCreate(['locale' => $locale], $translation);
                 }
             }
         }
+    }
+
+    /** Stores a sample image the way an upload would, so it can be sent to Zenn. */
+    private function image(User $user, string $file): ArticleImage
+    {
+        return app(StoreArticleImage::class)($user, new UploadedFile(__DIR__.'/assets/'.$file, $file, 'image/png', null, true));
     }
 
     /** @return list<array<string, mixed>> */
@@ -45,6 +61,7 @@ class BookSeeder extends Seeder
         return [
             [
                 'slug' => 'getting-started-with-inkrail',
+                'cover' => true,
                 'topics' => ['inkrail', 'markdown', 'zenn'],
                 'toc_depth' => 2,
                 'price' => 0,
@@ -57,6 +74,7 @@ class BookSeeder extends Seeder
                     [
                         'slug' => 'introduction',
                         'free' => true,
+                        'illustrated' => true,
                         'translations' => [
                             'en' => ['title' => 'Introduction', 'content' => "## What is InkRail?\n\nInkRail is a place to write articles and books in Markdown.\n\n:::message\nThis chapter is free to read.\n:::\n\n## What you will learn\n\n- Writing a chapter\n- Reordering chapters\n- Keeping text in more than one language\n"],
                             'ja' => ['title' => 'はじめに', 'content' => "## InkRail とは\n\nInkRail は、記事や本を Markdown で書くための場所です。\n\n:::message\nこのチャプターは無料で読めます。\n:::\n\n## この本で学べること\n\n- チャプターの書き方\n- チャプターの並べ替え\n- 複数の言語で本文を持つ方法\n"],
@@ -90,6 +108,7 @@ class BookSeeder extends Seeder
             ],
             [
                 'slug' => 'advanced-markdown-patterns',
+                'cover' => false,
                 'topics' => ['markdown'],
                 'toc_depth' => 3,
                 'price' => 0,
