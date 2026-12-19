@@ -2,7 +2,11 @@ import { lang } from '@erag/lang-sync-inertia/react';
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
 import { ArrowLeft, BookOpen, Plus, Settings } from 'lucide-react';
 import { create as createChapter } from '@/actions/App/Http/Controllers/BookChapterController';
-import { edit, index, show } from '@/actions/App/Http/Controllers/BookController';
+import {
+    edit,
+    index,
+    show,
+} from '@/actions/App/Http/Controllers/BookController';
 import BookZennPush from '@/components/book-zenn-push';
 import BookChapterList, {
     type BookChapterItem,

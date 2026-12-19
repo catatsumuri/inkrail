@@ -1,7 +1,11 @@
 import { lang } from '@erag/lang-sync-inertia/react';
 import { Head, Link, setLayoutProps } from '@inertiajs/react';
 import { BookOpen, Plus } from 'lucide-react';
-import { create, index, show } from '@/actions/App/Http/Controllers/BookController';
+import {
+    create,
+    index,
+    show,
+} from '@/actions/App/Http/Controllers/BookController';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 

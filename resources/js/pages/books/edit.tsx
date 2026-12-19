@@ -98,9 +98,7 @@ export default function BooksEdit({
                                 <InputError message={errors.slug} />
                             </div>
                             <div className="grid gap-2">
-                                <Label htmlFor="summary">
-                                    {__('Summary')}
-                                </Label>
+                                <Label htmlFor="summary">{__('Summary')}</Label>
                                 <textarea
                                     id="summary"
                                     name="summary"

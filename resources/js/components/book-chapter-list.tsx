@@ -64,7 +64,9 @@ function ChapterRow({
                 type="button"
                 className="cursor-grab rounded p-1 text-muted-foreground hover:bg-accent focus-visible:outline-2 active:cursor-grabbing"
                 aria-label={__('Drag to reorder')}
-                title={__('Drag, or press the up and down arrow keys, to reorder')}
+                title={__(
+                    'Drag, or press the up and down arrow keys, to reorder',
+                )}
                 onPointerDown={() => onArm(true)}
                 onPointerUp={() => onArm(false)}
                 onKeyDown={onKeyMove}
@@ -157,8 +159,8 @@ export default function BookChapterList({
                 onError: () => {
                     lastSaved.current = previous;
                     setItems(
-                        previous.map(
-                            (id) => chapters.find((item) => item.id === id)!,
+                        previous.map((id) =>
+                            chapters.find((item) => item.id === id)!,
                         ),
                     );
                 },

@@ -137,7 +137,9 @@ export default function BookChapterForm({
                             {__('Save')}
                         </Button>
                         <Button asChild variant="ghost">
-                            <Link href={show(book.id)}>{__('Back to book')}</Link>
+                            <Link href={show(book.id)}>
+                                {__('Back to book')}
+                            </Link>
                         </Button>
                         {recentlySuccessful && (
                             <span className="text-sm text-muted-foreground">
