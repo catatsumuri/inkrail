@@ -595,3 +595,29 @@ test('a connection failure is reported as such and keeps the original exception 
             ->and($exception->getPrevious())->toBeInstanceOf(ConnectionException::class);
     }
 });
+
+test('secondary rate limits are not reported as a permission problem', function (array $headers, string $message) {
+    Http::swap(new Factory);
+    Http::preventStrayRequests();
+    Http::fake(['api.github.com/*' => Http::response(['message' => $message], 403, $headers)]);
+
+    expect(fn () => app(ImportZennArticles::class)(User::factory()->withUsername('publisher')->create()))
+        ->toThrow(ZennImportException::class, 'The GitHub rate limit was reached. Try again later.');
+})->with([
+    'retry-after' => [['Retry-After' => '60'], 'Forbidden'],
+    'secondary message' => [[], 'You have exceeded a secondary rate limit.'],
+    'no quota left' => [['X-RateLimit-Remaining' => '0'], 'Forbidden'],
+]);
+
+test('the exception kept for the log never contains the token', function () {
+    Http::swap(new Factory);
+    Http::preventStrayRequests();
+    Http::fake(['api.github.com/*' => Http::response(['message' => 'Bad credentials'], 401)]);
+
+    try {
+        app(ImportZennArticles::class)(User::factory()->withUsername('publisher')->create());
+        $this->fail('The import should have failed.');
+    } catch (ZennImportException $exception) {
+        expect($exception->getPrevious()->getMessage())->toContain('Bad credentials')->not->toContain((string) config('services.github_zenn.token'));
+    }
+});

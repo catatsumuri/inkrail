@@ -101,11 +101,20 @@ class FetchZennArticles
     {
         return match (true) {
             $response->status() === 401 => 'GitHub rejected the token. Check that it is valid and has not expired.',
-            $response->status() === 429 || ($response->status() === 403 && $response->header('X-RateLimit-Remaining') === '0') => 'The GitHub rate limit was reached. Try again later.',
+            $this->isRateLimited($response) => 'The GitHub rate limit was reached. Try again later.',
             $response->status() === 403 => 'The token is not allowed to read the repository. Check its permissions.',
             $response->status() === 404 => 'The repository or branch was not found. Check the repository, the branch and the token permissions.',
             $response->serverError() => 'GitHub is having trouble right now. Try again later.',
             default => 'The Zenn repository could not be read from GitHub.',
         };
+    }
+
+    /** Primary limits send a 403 with no quota left; secondary limits send a 403 or 429 with Retry-After or a message about it. */
+    private function isRateLimited(Response $response): bool
+    {
+        return $response->status() === 429
+            || ($response->status() === 403 && ($response->header('X-RateLimit-Remaining') === '0'
+                || $response->hasHeader('Retry-After')
+                || str_contains(strtolower((string) $response->json('message')), 'rate limit')));
     }
 }
