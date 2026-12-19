@@ -1,7 +1,10 @@
 import LocaleSwitcher from '@/components/locale-switcher';
 import { lang } from '@erag/lang-sync-inertia/react';
 import { Link, usePage } from '@inertiajs/react';
+import { BookOpen, FileText } from 'lucide-react';
 import { edit, index } from '@/actions/App/Http/Controllers/ArticleController';
+import { index as publicArticles } from '@/actions/App/Http/Controllers/PublicArticleController';
+import { index as publicBooks } from '@/actions/App/Http/Controllers/PublicBookController';
 import { Button } from '@/components/ui/button';
 import AppLogoIcon from '@/components/app-logo-icon';
 import DemoNotice from '@/components/demo-notice';
@@ -13,7 +16,7 @@ export default function PublicArticleHeader({
     editableArticleId?: number | null;
 }) {
     const { __ } = lang();
-    const { auth } = usePage().props;
+    const { auth, publicIndexEnabled } = usePage().props;
     const currentUrl = usePage().url;
 
     return (
@@ -26,6 +29,25 @@ export default function PublicArticleHeader({
                     <AppLogoIcon className="size-7" />
                     InkRail
                 </Link>
+                <nav
+                    aria-label={__('Main navigation')}
+                    className="flex flex-wrap gap-1"
+                >
+                    {publicIndexEnabled && (
+                        <Button asChild variant="ghost" size="sm">
+                            <Link href={publicArticles()}>
+                                <FileText aria-hidden="true" />
+                                {__('Articles')}
+                            </Link>
+                        </Button>
+                    )}
+                    <Button asChild variant="ghost" size="sm">
+                        <Link href={publicBooks()}>
+                            <BookOpen aria-hidden="true" />
+                            {__('Books')}
+                        </Link>
+                    </Button>
+                </nav>
                 <LocaleSwitcher />
                 {auth.user && (
                     <nav

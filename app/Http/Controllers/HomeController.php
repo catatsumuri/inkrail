@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Book;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -21,6 +22,7 @@ class HomeController extends Controller
                 'website', url('/'),
             ),
             'publicIndexEnabled' => (bool) config('articles.public_index_enabled'),
+            'hasPublicBooks' => Book::query()->publiclyVisible()->exists(),
         ]);
     }
 }

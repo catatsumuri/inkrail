@@ -17,6 +17,7 @@ use App\Http\Controllers\LocaleController;
 use App\Http\Controllers\MarkNotificationAsReadController;
 use App\Http\Controllers\OgpController;
 use App\Http\Controllers\PublicArticleController;
+use App\Http\Controllers\PublicBookController;
 use App\Http\Controllers\SandboxController;
 use App\Http\Controllers\SandboxImportController;
 use App\Http\Controllers\ZennImportController;
@@ -47,6 +48,10 @@ Route::get('p/{article:slug}.md', [PublicArticleController::class, 'markdown'])-
 
 Route::get('p/{article:slug}', [PublicArticleController::class, 'show'])
     ->name('public.articles.show');
+
+Route::get('b', [PublicBookController::class, 'index'])->name('public.books.index');
+Route::get('b/{book:slug}', [PublicBookController::class, 'show'])->name('public.books.show');
+Route::get('b/{book:slug}/{chapter:slug}', [PublicBookController::class, 'chapter'])->scopeBindings()->name('public.books.chapter');
 
 Route::patch('notifications/{notification}/read', MarkNotificationAsReadController::class)
     ->middleware('auth')

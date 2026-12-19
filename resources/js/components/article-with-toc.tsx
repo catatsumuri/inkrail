@@ -39,19 +39,27 @@ export default function ArticleWithToc({
     syntax = 'all',
     onEditHeading,
     layout = 'default',
+    maxHeadingLevel,
 }: {
     content: string;
     syntax?: SyntaxProfile;
     onEditHeading?: (payload: EditHeadingPayload) => void;
     layout?: keyof typeof breakpointClasses;
+    /** Headings deeper than this level stay out of the outline; 0 hides it. */
+    maxHeadingLevel?: number;
 }) {
     const classes = breakpointClasses[layout];
     const { __ } = lang();
     const [mobileOpen, setMobileOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const headings = useMemo(
-        () => extractMarkdownHeadings(content, undefined, { syntax }),
-        [content, syntax],
+        () =>
+            extractMarkdownHeadings(content, undefined, { syntax }).filter(
+                (heading) =>
+                    maxHeadingLevel === undefined ||
+                    heading.level <= maxHeadingLevel,
+            ),
+        [content, syntax, maxHeadingLevel],
     );
     const article = (
         <ArticleContent
