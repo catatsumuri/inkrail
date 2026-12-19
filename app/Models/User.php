@@ -46,6 +46,12 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasMany(Article::class);
     }
 
+    /** @return HasMany<Book, $this> */
+    public function books(): HasMany
+    {
+        return $this->hasMany(Book::class);
+    }
+
     /**
      * The identifier Fortify reads through its "login" username setting.
      *

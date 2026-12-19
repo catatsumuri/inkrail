@@ -6,6 +6,7 @@ use App\Actions\LogSecurityEvent;
 use App\Actions\Notifications\SendThrowableAlert;
 use App\Http\Responses\FailedPasswordResetResponse;
 use App\Models\Article;
+use App\Models\Book;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -109,6 +110,8 @@ class AppServiceProvider extends ServiceProvider
         };
 
         Gate::define('import-from-zenn', fn (Authenticatable $user): bool => $user instanceof User && ! $user->is_sandbox && $isPublisher($user));
+
+        Gate::define('push-book-to-zenn', fn (Authenticatable $user, Book $book): bool => $isPublisher($user) && $book->user_id === $user->getAuthIdentifier());
 
         Gate::define('push-to-zenn', fn (Authenticatable $user, Article $article): bool => ! $article->isSandbox() && $isPublisher($user) && $article->user_id === $user->getAuthIdentifier());
     }

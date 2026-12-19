@@ -9,10 +9,7 @@ use Closure;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Http\Client\Request;
 use Illuminate\Http\Client\RequestException;
-use Illuminate\Http\Client\Response;
-use Illuminate\Support\Facades\Http;
 
 /**
  * Commit the Japanese version of an article, together with its missing images, to the Zenn GitHub repository as a single commit through the GitHub Git Data API.
@@ -24,6 +21,7 @@ class PushArticleToZenn
         private ResolveZennSlug $resolveSlug,
         private WithZennSyncLock $syncLock,
         private SyncZennImages $syncImages,
+        private GitHubCommitter $github,
     ) {}
 
     /**
@@ -73,31 +71,14 @@ class PushArticleToZenn
         }
 
         try {
-            $started = microtime(true);
-            $client = Http::baseUrl('https://api.github.com')
-                ->withToken($token)
-                ->acceptJson()
-                ->withHeaders(['X-GitHub-Api-Version' => '2022-11-28'])
-                ->connectTimeout(5)
-                ->timeout(15)
-                ->beforeSending(function (Request $request) use ($checkLock, $progress, &$started): void {
-                    $checkLock();
-                    $started = microtime(true);
-                    $progress?->__invoke('request', ['message' => $request->method().' '.parse_url($request->url(), PHP_URL_PATH)]);
-                })
-                ->afterResponse(function (Response $response) use ($checkLock, $progress, &$started): ?Response {
-                    $progress?->__invoke('request', ['message' => 'HTTP '.$response->status().' · '.round((microtime(true) - $started) * 1000).' ms']);
-                    $checkLock();
-
-                    return null;
-                });
+            $client = $this->github->client($token, $checkLock, $progress);
 
             $progress?->__invoke('progress', ['message' => 'Reading the repository head.']);
-            $headSha = $this->headCommitSha($client, $repository, $branch);
+            $headSha = $this->github->headCommitSha($client, $repository, $branch);
 
             if ($article->zenn_path !== null) {
                 $path = $article->zenn_path;
-                $sha = $this->remoteSha($client, $repository, $headSha, $path);
+                $sha = $this->github->remoteSha($client, $repository, $headSha, $path);
                 $recreated = $sha === null;
 
                 if ($sha === null) {
@@ -119,7 +100,7 @@ class PushArticleToZenn
                 $article->translations->firstWhere('locale', RenderZennArticle::LOCALE)->content ?? '',
                 $client, $repository, $headSha, $article->eyecatch_url,
             );
-            $articleChanged = $sha !== $this->blobSha($markdown);
+            $articleChanged = $sha !== $this->github->blobSha($markdown);
             $zennSlug = basename($path, '.md');
 
             if (! $articleChanged && $images === []) {
@@ -127,7 +108,7 @@ class PushArticleToZenn
             }
 
             $progress?->__invoke('progress', ['message' => 'Committing article and images.']);
-            $this->commit(
+            $this->github->commit(
                 $client, $repository, $branch, $headSha, $checkLock,
                 "docs: sync {$article->slug} from InkRail",
                 $articleChanged ? [$path => $markdown] : [],
@@ -137,90 +118,13 @@ class PushArticleToZenn
             $checkLock();
             if ($articleChanged) {
                 $progress?->__invoke('progress', ['message' => 'Saving sync state.']);
-                $this->rememberSync($article, $repository, $branch, $path, $this->blobSha($markdown));
+                $this->rememberSync($article, $repository, $branch, $path, $this->github->blobSha($markdown));
             }
         } catch (ConnectionException|RequestException $exception) {
             throw new ZennPushException('GitHub rejected the request or could not be reached.', previous: $exception);
         }
 
         return ['zennSlug' => $zennSlug, 'changed' => true, 'recreated' => $recreated];
-    }
-
-    /**
-     * @throws RequestException
-     */
-    private function headCommitSha(PendingRequest $client, string $repository, string $branch): string
-    {
-        $sha = $client->get("/repos/{$repository}/git/ref/heads/".implode('/', array_map(rawurlencode(...), explode('/', $branch))))
-            ->throw()->json('object.sha');
-
-        if (! is_string($sha) || $sha === '') {
-            throw new ZennPushException('GitHub did not return the branch head.');
-        }
-
-        return $sha;
-    }
-
-    /**
-     * Write every file in one commit through the Git Data API. The branch ref is moved
-     * without force, so GitHub rejects the update if anyone pushed since the head was read.
-     *
-     * @param  array<string, string>  $texts  Repository path => UTF-8 text.
-     * @param  array<string, string>  $binaries  Repository path => raw bytes.
-     *
-     * @throws RequestException
-     */
-    private function commit(PendingRequest $client, string $repository, string $branch, string $headSha, Closure $checkLock, string $message, array $texts, array $binaries): void
-    {
-        $baseTree = $client->get("/repos/{$repository}/git/commits/{$headSha}")->throw()->json('tree.sha');
-        if (! is_string($baseTree) || $baseTree === '') {
-            throw new ZennPushException('GitHub did not return the branch tree.');
-        }
-
-        $entries = [];
-        foreach ($binaries as $path => $bytes) {
-            $checkLock();
-            $blobSha = $client->post("/repos/{$repository}/git/blobs", ['content' => base64_encode($bytes), 'encoding' => 'base64'])
-                ->throw()->json('sha');
-            if (! is_string($blobSha) || $blobSha === '') {
-                throw new ZennPushException('GitHub did not return a blob SHA.');
-            }
-            $entries[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'sha' => $blobSha];
-        }
-        foreach ($texts as $path => $text) {
-            $entries[] = ['path' => $path, 'mode' => '100644', 'type' => 'blob', 'content' => $text];
-        }
-
-        $treeSha = $client->post("/repos/{$repository}/git/trees", ['base_tree' => $baseTree, 'tree' => $entries])->throw()->json('sha');
-        $commitSha = is_string($treeSha) && $treeSha !== ''
-            ? $client->post("/repos/{$repository}/git/commits", ['message' => $message, 'tree' => $treeSha, 'parents' => [$headSha]])->throw()->json('sha')
-            : null;
-        if (! is_string($commitSha) || $commitSha === '') {
-            throw new ZennPushException('GitHub did not create the commit.');
-        }
-
-        $checkLock();
-        $client->patch("/repos/{$repository}/git/refs/heads/".implode('/', array_map(rawurlencode(...), explode('/', $branch))), ['sha' => $commitSha, 'force' => false])->throw();
-    }
-
-    /**
-     * @throws RequestException
-     */
-    private function remoteSha(PendingRequest $client, string $repository, string $ref, string $path): ?string
-    {
-        $response = $client->get("/repos/{$repository}/contents/{$path}", ['ref' => $ref]);
-
-        if ($response->notFound()) {
-            return null;
-        }
-
-        $sha = $response->throw()->json('sha');
-
-        if (! is_string($sha) || $sha === '') {
-            throw new ZennPushException('GitHub did not return a file SHA.');
-        }
-
-        return $sha;
     }
 
     private function newPath(PendingRequest $client, Article $article, string $repository, string $branch, string $ref): string
@@ -235,17 +139,12 @@ class PushArticleToZenn
                 continue;
             }
 
-            if ($this->remoteSha($client, $repository, $ref, $path) === null) {
+            if ($this->github->remoteSha($client, $repository, $ref, $path) === null) {
                 return $path;
             }
         }
 
         throw new ZennPushException('A new Zenn filename could not be allocated.');
-    }
-
-    private function blobSha(string $content): string
-    {
-        return sha1('blob '.strlen($content)."\0".$content);
     }
 
     private function rememberSync(Article $article, string $repository, string $branch, string $path, string $sha): void
