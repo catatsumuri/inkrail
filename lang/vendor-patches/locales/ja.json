@@ -343,7 +343,7 @@
     "Import Markdown files from sandbox/ and public images from images/.": "sandbox/ 内のMarkdownファイルと、images/ 内の公開画像を取り込みます。",
     "Markdown files under sandbox/ and images under images/ will be imported. Existing documents without local changes may be updated. Conflicting documents will be skipped.": "sandbox/ 配下のMarkdownファイルとimages/ 配下の画像を取り込みます。ローカルに変更がない記事は更新される場合があります。変更が競合する記事はスキップします。",
     "Imported sandbox documents stay private in InkRail. Images are publicly accessible. This operation does not write to GitHub.": "取り込んだsandboxの記事はInkRailでは自分だけが閲覧できます。画像は誰でもアクセスできます。この操作でGitHubへの書き込みは行いません。",
-    "Reading image :current of :total.": "画像を読み込み中（:current / :total）。",
+    "Reading image :current of :total.": "画像を読み込み中...（:current / :total）",
     "Invalid file — skipped": "不正なファイルのためスキップ",
     "Linked sandbox documents": "連携中のsandbox記事",
     "No sandbox documents are linked to this repository yet.": "このリポジトリから取り込んだsandboxの記事はまだありません。",
@@ -492,5 +492,12 @@
     "Preparing book.": "本を準備しています。",
     "Committing book and images.": "本と画像をコミットしています。",
     "The slug of a book that was sent to GitHub cannot be changed.": "GitHubに送信した本のスラッグは変更できません。",
-    "The Zenn repository is not configured.": "Zennのリポジトリが設定されていません。"
+    "The Zenn repository is not configured.": "Zennのリポジトリが設定されていません。",
+    "Could not reach GitHub or the request timed out. Try again later.": "GitHubに接続できないか、タイムアウトしました。しばらくしてからもう一度お試しください。",
+    "GitHub rejected the token. Check that it is valid and has not expired.": "GitHubがトークンを受け付けませんでした。有効期限切れでないか確認してください。",
+    "The GitHub rate limit was reached. Try again later.": "GitHubのレート制限に達しました。しばらくしてからもう一度お試しください。",
+    "The token is not allowed to read the repository. Check its permissions.": "トークンにリポジトリを読む権限がありません。権限を確認してください。",
+    "The repository or branch was not found. Check the repository, the branch and the token permissions.": "リポジトリまたはブランチが見つかりません。リポジトリ名、ブランチ、トークンの権限を確認してください。",
+    "GitHub is having trouble right now. Try again later.": "GitHub側で問題が起きています。しばらくしてからもう一度お試しください。",
+    "The Zenn repository could not be read from GitHub.": "GitHubからZennのリポジトリを読み込めませんでした。"
 }

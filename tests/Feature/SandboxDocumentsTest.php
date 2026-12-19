@@ -184,7 +184,7 @@ test('streams a terminal failure without leaking github response details for san
     $content = $this->actingAs($owner)->withHeader('Accept', 'text/event-stream')
         ->post(route('sandbox.import'))->assertOk()->streamedContent();
 
-    expect($content)->toContain('event: result', '"status":"failed"', 'The articles could not be imported from GitHub.')
+    expect($content)->toContain('event: result', '"status":"failed"', 'The token is not allowed to read the repository. Check its permissions.')
         ->not->toContain('secret');
     expect($owner->articles()->count())->toBe(0);
     $this->assertDatabaseMissing('activity_log', ['event' => 'articles.sandbox_imported']);

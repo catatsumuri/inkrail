@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Support\RepositoryImageStore;
 use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
@@ -559,4 +560,38 @@ test('image imports stop when the repository lock is lost', function () {
     expect(fn () => $store->importFiles([
         ['path' => 'images/diagram.png', 'sha' => str_repeat('a', 40), 'content' => null],
     ], $checkLock))->toThrow(RuntimeException::class, 'Repository lock lost.');
+});
+
+test('a failed import tells the user why GitHub refused, without exposing the token', function (int $status, string $reason) {
+    $owner = User::factory()->withUsername('publisher')->create();
+    Http::swap(new Factory);
+    Http::preventStrayRequests();
+    Http::fake(['api.github.com/*' => Http::response(['message' => 'secret-token detail'], $status)]);
+
+    $this->actingAs($owner)->post(route('zenn.import'))
+        ->assertSessionHas('inertia.flash_data.toast.type', 'error')
+        ->assertSessionHas('inertia.flash_data.toast.message', __($reason));
+
+    $content = $this->actingAs($owner)->withHeader('Accept', 'text/event-stream')->post(route('zenn.import'))->streamedContent();
+    expect($content)->toContain(json_encode($reason))->not->toContain('secret-token');
+})->with([
+    'bad token' => [401, 'GitHub rejected the token. Check that it is valid and has not expired.'],
+    'no permission' => [403, 'The token is not allowed to read the repository. Check its permissions.'],
+    'missing repository' => [404, 'The repository or branch was not found. Check the repository, the branch and the token permissions.'],
+    'rate limit' => [429, 'The GitHub rate limit was reached. Try again later.'],
+    'github down' => [503, 'GitHub is having trouble right now. Try again later.'],
+]);
+
+test('a connection failure is reported as such and keeps the original exception for the log', function () {
+    Http::swap(new Factory);
+    Http::preventStrayRequests();
+    Http::fake(['api.github.com/*' => fn () => throw new ConnectionException('cURL error 28: timed out')]);
+
+    try {
+        app(ImportZennArticles::class)(User::factory()->withUsername('publisher')->create());
+        $this->fail('The import should have failed.');
+    } catch (ZennImportException $exception) {
+        expect($exception->getMessage())->toBe('Could not reach GitHub or the request timed out. Try again later.')
+            ->and($exception->getPrevious())->toBeInstanceOf(ConnectionException::class);
+    }
 });

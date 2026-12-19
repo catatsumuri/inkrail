@@ -493,5 +493,12 @@
     "Preparing book.": "Preparing book.",
     "Committing book and images.": "Committing book and images.",
     "The slug of a book that was sent to GitHub cannot be changed.": "The slug of a book that was sent to GitHub cannot be changed.",
-    "The Zenn repository is not configured.": "The Zenn repository is not configured."
+    "The Zenn repository is not configured.": "The Zenn repository is not configured.",
+    "Could not reach GitHub or the request timed out. Try again later.": "Could not reach GitHub or the request timed out. Try again later.",
+    "GitHub rejected the token. Check that it is valid and has not expired.": "GitHub rejected the token. Check that it is valid and has not expired.",
+    "The GitHub rate limit was reached. Try again later.": "The GitHub rate limit was reached. Try again later.",
+    "The token is not allowed to read the repository. Check its permissions.": "The token is not allowed to read the repository. Check its permissions.",
+    "The repository or branch was not found. Check the repository, the branch and the token permissions.": "The repository or branch was not found. Check the repository, the branch and the token permissions.",
+    "GitHub is having trouble right now. Try again later.": "GitHub is having trouble right now. Try again later.",
+    "The Zenn repository could not be read from GitHub.": "The Zenn repository could not be read from GitHub."
 }
