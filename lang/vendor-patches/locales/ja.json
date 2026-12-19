@@ -499,5 +499,7 @@
     "The token is not allowed to read the repository. Check its permissions.": "トークンにリポジトリを読む権限がありません。権限を確認してください。",
     "The repository or branch was not found. Check the repository, the branch and the token permissions.": "リポジトリまたはブランチが見つかりません。リポジトリ名、ブランチ、トークンの権限を確認してください。",
     "GitHub is having trouble right now. Try again later.": "GitHub側で問題が起きています。しばらくしてからもう一度お試しください。",
-    "The Zenn repository could not be read from GitHub.": "GitHubからZennのリポジトリを読み込めませんでした。"
+    "The Zenn repository could not be read from GitHub.": "GitHubからZennのリポジトリを読み込めませんでした。",
+    "The cover image was not sent because Zenn only accepts JPEG and PNG covers.": "表紙画像は、ZennがJPEGとPNGしか受け付けないため送信しませんでした。",
+    "The cover image was not sent because its file is missing, damaged or over 3 MB.": "表紙画像は、ファイルが見つからない、壊れている、または3 MBを超えているため送信しませんでした。"
 }

@@ -12,7 +12,7 @@ use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Commit the Japanese version of a book (config.yaml, the chapters and their missing images) to the
+ * Commit the Japanese version of a book (config.yaml, the chapters, the cover and their missing images) to the
  * Zenn GitHub repository as a single commit. Only files InkRail wrote before are ever overwritten or deleted.
  */
 class PushBookToZenn
@@ -75,6 +75,12 @@ class PushBookToZenn
             throw new ZennPushException('The book has no Japanese version to send.');
         }
         $files = $rendered['files'];
+        $covers = $rendered['cover'] === null ? [] : [$rendered['cover']['path'] => $rendered['cover']['bytes']];
+        if ($rendered['coverSkipped'] !== null) {
+            $progress?->__invoke('progress', ['message' => $rendered['coverSkipped']]);
+        }
+        // Every file InkRail owns in the book directory, text and cover alike.
+        $managed = $files + $covers;
 
         $tracked = $book->githubFiles()->get()->keyBy('path');
         if ($tracked->contains(fn ($file): bool => $file->repository !== $repository || $file->branch !== $branch)) {
@@ -91,7 +97,7 @@ class PushBookToZenn
             $recreated = false;
             foreach ($tracked as $path => $file) {
                 if (! array_key_exists($path, $remote)) {
-                    if (array_key_exists($path, $files)) {
+                    if (array_key_exists($path, $managed)) {
                         if (! $recreateIfMissing) {
                             throw new ZennRemoteFileMissingException('A Zenn file was deleted since the last sync.');
                         }
@@ -101,19 +107,19 @@ class PushBookToZenn
                     throw new ZennPushException('A Zenn file has changed since the last sync. Sending was stopped to protect the remote book.');
                 }
             }
-            foreach (array_keys($files) as $path) {
+            foreach (array_keys($managed) as $path) {
                 if (! $tracked->has($path) && array_key_exists($path, $remote)) {
                     throw new ZennPushException('The Zenn repository already has files for this book that InkRail did not send. Sending was stopped to protect them.');
                 }
             }
 
             $writes = [];
-            foreach ($files as $path => $contents) {
+            foreach ($managed as $path => $contents) {
                 if (($remote[$path] ?? null) !== $this->github->blobSha($contents)) {
                     $writes[$path] = $contents;
                 }
             }
-            $deletes = array_values(array_filter($tracked->keys()->all(), fn (string $path): bool => ! array_key_exists($path, $files) && array_key_exists($path, $remote)));
+            $deletes = array_values(array_filter($tracked->keys()->all(), fn (string $path): bool => ! array_key_exists($path, $managed) && array_key_exists($path, $remote)));
 
             $progress?->__invoke('progress', ['message' => 'Checking images.']);
             $images = [];
@@ -131,12 +137,12 @@ class PushBookToZenn
             $this->github->commit(
                 $client, $repository, $branch, $headSha, $checkLock,
                 "docs: sync book {$book->slug} from InkRail",
-                $writes, $images, $deletes,
+                array_diff_key($writes, $covers), $images + array_intersect_key($writes, $covers), $deletes,
             );
 
             $checkLock();
             $progress?->__invoke('progress', ['message' => 'Saving sync state.']);
-            $this->rememberSync($book, $repository, $branch, $files, array_values(array_filter($tracked->keys()->all(), fn (string $path): bool => ! array_key_exists($path, $files))));
+            $this->rememberSync($book, $repository, $branch, $managed, array_values(array_filter($tracked->keys()->all(), fn (string $path): bool => ! array_key_exists($path, $managed))));
         } catch (ConnectionException|RequestException $exception) {
             throw new ZennPushException('GitHub rejected the request or could not be reached.', previous: $exception);
         }

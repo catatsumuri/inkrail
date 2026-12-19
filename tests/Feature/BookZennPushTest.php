@@ -10,6 +10,7 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 
@@ -371,4 +372,69 @@ test('the slug of a book that was sent cannot be changed', function () {
     $this->actingAs($this->publisher)->patch(route('books.update', $book), [...$payload, 'slug' => 'changed-after-send'])->assertSessionHasErrors('slug');
     $this->actingAs($this->publisher)->patch(route('books.update', $book), [...$payload, 'title' => 'Renamed', 'slug' => 'zenn-push-book-01'])->assertSessionHasNoErrors();
     expect($book->fresh()->slug)->toBe('zenn-push-book-01');
+});
+
+function storedBookCover(string $extension = 'png'): array
+{
+    Storage::fake(ArticleImage::disk());
+    $bytes = UploadedFile::fake()->image("cover.{$extension}")->getContent();
+    $filename = hash('sha256', $bytes).'.'.$extension;
+    Storage::disk(ArticleImage::disk())->put('article-images/'.$filename, $bytes);
+
+    return [$filename, $bytes];
+}
+
+test('sends the cover as cover.png next to config.yaml and remembers it', function () {
+    [$filename, $bytes] = storedBookCover();
+    $book = sendableBook($this->publisher, ['cover' => $filename]);
+    Http::fake([BOOK_ZENN_DIR => Http::response([], 404), ...bookZennGit()]);
+
+    pushBook($this, $book)->assertSessionHas('inertia.flash_data.toast.type', 'success');
+
+    $entries = committedTreeEntries();
+    expect($entries)->toHaveKey('books/zenn-push-book-01/cover.png')
+        ->and($entries['books/zenn-push-book-01/cover.png'])->toHaveKey('sha')->not->toHaveKey('content')
+        ->and(Http::recorded(fn (Request $request): bool => str_ends_with($request->url(), '/git/blobs')))->toHaveCount(1);
+    $this->assertDatabaseHas('book_github_files', ['book_id' => $book->id, 'path' => 'books/zenn-push-book-01/cover.png', 'remote_sha' => blobShaOf($bytes)]);
+
+    freshHttp([BOOK_ZENN_DIR => remoteListing([...renderedFiles($book), 'books/zenn-push-book-01/cover.png' => $bytes]), ...bookZennGit()]);
+    pushBook($this, $book)->assertSessionHas('inertia.flash_data.toast.message', __('The GitHub repository is already up to date.'));
+    expect(bookCommits())->toBeEmpty();
+});
+
+test('removing the cover deletes the cover file InkRail sent', function () {
+    [$filename, $bytes] = storedBookCover('jpg');
+    $book = sendableBook($this->publisher, ['cover' => $filename]);
+    Http::fake([BOOK_ZENN_DIR => Http::response([], 404), ...bookZennGit()]);
+    pushBook($this, $book);
+    $this->assertDatabaseHas('book_github_files', ['path' => 'books/zenn-push-book-01/cover.jpg']);
+
+    $book->update(['cover' => null]);
+    freshHttp([BOOK_ZENN_DIR => remoteListing([...renderedFiles($book), 'books/zenn-push-book-01/cover.jpg' => $bytes]), ...bookZennGit()]);
+    pushBook($this, $book)->assertSessionHas('inertia.flash_data.toast.type', 'success');
+
+    expect(committedTreeEntries()['books/zenn-push-book-01/cover.jpg']['sha'])->toBeNull();
+    $this->assertDatabaseMissing('book_github_files', ['path' => 'books/zenn-push-book-01/cover.jpg']);
+});
+
+test('a cover Zenn cannot use is left out without stopping the send', function (string $extension) {
+    [$filename] = storedBookCover($extension);
+    $book = sendableBook($this->publisher, ['cover' => $filename]);
+    Http::fake([BOOK_ZENN_DIR => Http::response([], 404), ...bookZennGit()]);
+
+    pushBook($this, $book)->assertSessionHas('inertia.flash_data.toast.type', 'success');
+
+    expect(array_keys(committedTreeEntries()))->toBe(array_keys(renderedFiles($book)));
+})->with(['gif', 'webp']);
+
+test('the export command writes the cover next to the chapters', function () {
+    [$filename, $bytes] = storedBookCover();
+    sendableBook($this->publisher, ['cover' => $filename]);
+    $repository = sys_get_temp_dir().'/zenn-export-'.uniqid();
+    mkdir($repository.'/books', 0777, true);
+
+    $this->artisan('books:export-zenn', ['--path' => $repository])->assertSuccessful();
+
+    expect(file_get_contents($repository.'/books/zenn-push-book-01/cover.png'))->toBe($bytes);
+    File::deleteDirectory($repository);
 });

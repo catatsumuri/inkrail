@@ -500,5 +500,7 @@
     "The token is not allowed to read the repository. Check its permissions.": "The token is not allowed to read the repository. Check its permissions.",
     "The repository or branch was not found. Check the repository, the branch and the token permissions.": "The repository or branch was not found. Check the repository, the branch and the token permissions.",
     "GitHub is having trouble right now. Try again later.": "GitHub is having trouble right now. Try again later.",
-    "The Zenn repository could not be read from GitHub.": "The Zenn repository could not be read from GitHub."
+    "The Zenn repository could not be read from GitHub.": "The Zenn repository could not be read from GitHub.",
+    "The cover image was not sent because Zenn only accepts JPEG and PNG covers.": "The cover image was not sent because Zenn only accepts JPEG and PNG covers.",
+    "The cover image was not sent because its file is missing, damaged or over 3 MB.": "The cover image was not sent because its file is missing, damaged or over 3 MB."
 }

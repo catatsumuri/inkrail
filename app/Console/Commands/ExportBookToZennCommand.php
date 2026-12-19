@@ -50,6 +50,12 @@ class ExportBookToZennCommand extends Command
                 File::ensureDirectoryExists(dirname("{$repository}/{$path}"));
                 File::put("{$repository}/{$path}", $contents);
             }
+            if ($rendered['cover'] !== null) {
+                File::put("{$repository}/{$rendered['cover']['path']}", $rendered['cover']['bytes']);
+            }
+            if ($rendered['coverSkipped'] !== null) {
+                $this->warn("Skipped the cover of {$book->slug}: ".__($rendered['coverSkipped']));
+            }
             foreach ($rendered['skipped'] as $chapterSlug) {
                 $this->warn("Skipped chapter {$book->slug}/{$chapterSlug}: it has no Japanese title.");
             }
