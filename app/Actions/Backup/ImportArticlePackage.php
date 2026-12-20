@@ -10,7 +10,6 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use JsonException;
 use Throwable;
 use ZipArchive;
 
@@ -23,11 +22,7 @@ use ZipArchive;
  */
 class ImportArticlePackage
 {
-    public const MAX_ENTRIES = 500;
-
-    public const MAX_UNCOMPRESSED_BYTES = 104_857_600;
-
-    public const MAX_MANIFEST_BYTES = 65_536;
+    public const MAX_ENTRIES = PackageArchiveReader::MAX_ENTRIES;
 
     public function __construct(private ArchiveImages $archiveImages, private StoreArticleHistory $storeHistory) {}
 
@@ -42,9 +37,10 @@ class ImportArticlePackage
         $written = [];
 
         try {
-            $this->assertEntriesAreSafe($zip);
-            $this->assertManifest($this->readJson($zip, CreateArticleBackup::MANIFEST_FILE));
-            $data = $this->readJson($zip, CreateArticleBackup::DATA_FILE);
+            $this->reader()->assertEntriesAreSafe($zip);
+            $reader = $this->reader();
+            $reader->assertManifest($reader->readJson($zip, CreateArticleBackup::MANIFEST_FILE));
+            $data = $reader->readJson($zip, CreateArticleBackup::DATA_FILE);
             $article = $this->validated($data);
             $images = $this->archiveImages->verified($zip, $data['images'] ?? [], strict: true);
 
@@ -69,82 +65,17 @@ class ImportArticlePackage
         }
     }
 
-    private function assertEntriesAreSafe(ZipArchive $zip): void
+    private function reader(): PackageArchiveReader
     {
-        if ($zip->numFiles > self::MAX_ENTRIES) {
-            throw new ArticlePackageRejected(__('The article package has too many files.'));
-        }
-
-        $total = 0;
-
-        for ($index = 0; $index < $zip->numFiles; $index++) {
-            $stat = $zip->statIndex($index);
-            $name = $stat['name'] ?? '';
-
-            $allowed = in_array($name, [CreateArticleBackup::MANIFEST_FILE, CreateArticleBackup::DATA_FILE], true)
-                || preg_match('/\A'.preg_quote(CreateArticleBackup::FILES_DIRECTORY, '/').'[0-9a-f]{64}\.(png|jpg|gif|webp)\z/', $name) === 1;
-
-            if (! $allowed) {
-                throw new ArticlePackageRejected(__('The article package contains an unexpected file.'));
-            }
-
-            $size = (int) ($stat['size'] ?? 0);
-            $limit = match ($name) {
-                CreateArticleBackup::MANIFEST_FILE => self::MAX_MANIFEST_BYTES,
-                CreateArticleBackup::DATA_FILE => config()->integer('articles.package_max_data_bytes'),
-                default => ArchiveImages::MAX_IMAGE_BYTES,
-            };
-
-            if ($size > $limit) {
-                throw new ArticlePackageRejected(match ($name) {
-                    CreateArticleBackup::MANIFEST_FILE => __('The article package is too large.'),
-                    CreateArticleBackup::DATA_FILE => $this->tooLargeMessage('The article text and edit history are :size MiB, over the :limit MiB limit.', $size, $limit),
-                    default => $this->tooLargeMessage('An image in the article package is :size MiB, over the :limit MiB limit.', $size, $limit),
-                });
-            }
-
-            $total += $size;
-        }
-
-        if ($total > self::MAX_UNCOMPRESSED_BYTES) {
-            throw new ArticlePackageRejected($this->tooLargeMessage('The article package unpacks to :size MiB, over the :limit MiB limit.', $total, self::MAX_UNCOMPRESSED_BYTES));
-        }
-    }
-
-    /** The size is rounded up so that it never reads as equal to the limit it exceeds. */
-    private function tooLargeMessage(string $message, int $size, int $limit): string
-    {
-        return __($message, [
-            'size' => number_format(ceil($size / 1_048_576 * 100) / 100, 2),
-            'limit' => round($limit / 1_048_576, 2),
+        return new PackageArchiveReader('article', fn (string $message): ArticlePackageRejected => new ArticlePackageRejected($message), [
+            'invalid' => 'The file is not a valid InkRail article package.',
+            'tooMany' => 'The article package has too many files.',
+            'unexpected' => 'The article package contains an unexpected file.',
+            'manifestTooLarge' => 'The article package is too large.',
+            'dataTooLarge' => 'The article text and edit history are :size MiB, over the :limit MiB limit.',
+            'imageTooLarge' => 'An image in the article package is :size MiB, over the :limit MiB limit.',
+            'totalTooLarge' => 'The article package unpacks to :size MiB, over the :limit MiB limit.',
         ]);
-    }
-
-    /** @return array<string, mixed> */
-    private function readJson(ZipArchive $zip, string $name): array
-    {
-        $raw = $zip->getFromName($name, $name === CreateArticleBackup::MANIFEST_FILE ? self::MAX_MANIFEST_BYTES : config()->integer('articles.package_max_data_bytes'));
-
-        try {
-            $decoded = $raw === false ? null : json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
-        } catch (JsonException) {
-            $decoded = null;
-        }
-
-        if (! is_array($decoded)) {
-            throw new ArticlePackageRejected(__('The file is not a valid InkRail article package.'));
-        }
-
-        return $decoded;
-    }
-
-    /** @param array<string, mixed> $manifest */
-    private function assertManifest(array $manifest): void
-    {
-        if (($manifest['format'] ?? null) !== CreateArticleBackup::FORMAT || ($manifest['scope'] ?? null) !== 'article'
-            || ! is_string($manifest['source_id'] ?? null) || preg_match('/\A[0-9a-f]{64}\z/', $manifest['source_id']) !== 1) {
-            throw new ArticlePackageRejected(__('The file is not a valid InkRail article package.'));
-        }
     }
 
     /**

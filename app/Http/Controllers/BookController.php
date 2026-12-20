@@ -23,7 +23,10 @@ class BookController extends Controller
                 ...$book->only(['id', 'slug', 'title', 'summary', 'topics', 'is_published', 'cover_url']),
             ])->all();
 
-        return Inertia::render('books/index', ['books' => $books]);
+        return Inertia::render('books/index', [
+            'books' => $books,
+            'packageDataLimitMiB' => round(config()->integer('articles.package_max_data_bytes') / 1_048_576, 2),
+        ]);
     }
 
     public function create(): Response
