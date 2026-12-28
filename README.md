@@ -1,15 +1,24 @@
 # Laravel React Secure Starter Kit: `extended`
 
-This is the `extended` branch of the [Laravel React Secure Starter Kit](https://github.com/catatsumuri/laravel-react-secure-starter-kit). It builds on the [`main` branch](https://github.com/catatsumuri/laravel-react-secure-starter-kit/blob/main/README.md) and adds username sign-in, optional email addresses and deployment-time feature flags.
+The `extended` branch builds on the [Laravel React Secure Starter Kit](https://github.com/catatsumuri/laravel-react-secure-starter-kit). It adds username sign-in, optional email addresses, configurable authentication policies and a Docker development environment.
 
 Everything the base kit provides is described in the [`main` README](https://github.com/catatsumuri/laravel-react-secure-starter-kit/blob/main/README.md) and is not repeated here: account change notifications, database session management, security event logging, rate limits, operational alerts, localization and the published documentation.
 
-## What `extended` adds
+## Changes from `main`
+
+### Accounts and authentication
 
 - **Sign in with a username or an email address.** One field accepts either. Usernames are lowercase, 3-30 characters of `a-z 0-9 . _ -`, start and end with a letter or digit, and never contain `@`. Failed attempts are throttled per account, so alternating between the two identifiers does not give extra guesses.
 - **Email address is optional.** Registration requires a username; the email address can be left out, added later, and changed, but not removed once set. Accounts without one skip email verification, receive security notices in the app instead of by mail, and cannot read the security log.
-- **Feature flags.** Registration, passkeys, two-factor authentication and password confirmation can be switched off with environment variables.
+- **Password recovery requires email.** Users who forget their password before adding an email address cannot reset it. The kit has no operator command for recovery.
+- **Password policy.** Set `PASSWORD_MIN_LENGTH` to change the minimum length and `PASSWORD_RULES` to select checks for mixed case, letters, numbers, symbols and compromised passwords. See [`.env.example`](.env.example) for the defaults and accepted values.
+- **Feature flags.** Registration, passkeys, two-factor authentication and password confirmation can be switched off with [environment variables](#feature-flags).
+
+### Installation and development
+
 - **No Chisel.** The install-time feature selection of the official starter kit was removed so this branch can keep merging `main`. The `@chisel-*` marker comments are left in place on purpose.
+- **Laravel Sail with PostgreSQL.** The [development setup](#getting-started) defaults to PostgreSQL and serves the app on host port 8000. For SQLite, set `DB_CONNECTION=sqlite` and remove the other `DB_` entries.
+- **Browser verification.** An optional [Playwright service](#browser-verification) includes Japanese fonts. Run the CLI through `bin/playwright` from the project root.
 
 ## Feature flags
 
@@ -59,10 +68,6 @@ bin/playwright close
 - The service shares the network of `laravel.test`. If `laravel.test` restarts and the browser gets "connection refused", run `vendor/bin/sail --profile playwright up -d --force-recreate --no-deps playwright`.
 - Stop everything with `vendor/bin/sail --profile playwright stop`.
 - The agent skill in `.ai/skills/playwright-cli` comes from the CLI itself. After bumping `@playwright/cli` and rebuilding the service, run `bin/update-playwright-skill`; it fetches the skill again and reapplies `scripts/playwright-skill.patch`, which holds all local changes.
-
-## Known limitation
-
-An account without an email address that forgets its password has no recovery path yet, because the self-service reset works by email only. An operator command for it is not implemented.
 
 ## Documentation
 
