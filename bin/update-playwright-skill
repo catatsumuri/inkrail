@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+#
+# Refresh .ai/skills/playwright-cli from the CLI installed in the playwright
+# service, then reapply our local changes. Run it after bumping @playwright/cli
+# in docker/playwright/Dockerfile and rebuilding the service.
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+target=.ai/skills/playwright-cli
+staging=storage/playwright/.agents/skills/playwright-cli
+patch=scripts/playwright-skill.patch
+
+if [[ -n "$(git status --porcelain -- "$target")" ]]; then
+    echo "$target has uncommitted changes; commit or discard them first." >&2
+    exit 1
+fi
+
+# Start empty, so that files the CLI no longer ships do not linger.
+rm -rf "$staging"
+./bin/playwright install --skills=agents
+test -f "$staging/SKILL.md"
+
+if ! git apply --directory="$staging" "$patch"; then
+    echo "$patch no longer applies. $target is unchanged; the new original is in $staging." >&2
+    exit 1
+fi
+
+rm -rf "$target"
+mv "$staging" "$target"
+
+git status --short -- "$target"
+echo "Updated $target. Review the diff, then run: vendor/bin/sail artisan boost:update"

@@ -60,6 +60,7 @@ export default defineConfig({
         singleAttributePerLine: false,
         htmlWhitespaceSensitivity: 'css',
         ignorePatterns: [
+            '.ai/**',
             '.github/**',
             'database/seeders/showcase/**',
             'composer.json',
