@@ -26,15 +26,39 @@ See [FEATURE_FLAGS.md](FEATURE_FLAGS.md) for what each flag does, what to read b
 
 ## Getting started
 
+The project runs in [Laravel Sail](https://laravel.com/docs/sail) with PostgreSQL, so you need Docker.
+
 ```bash
 git clone --branch extended https://github.com/catatsumuri/laravel-react-secure-starter-kit.git
 cd laravel-react-secure-starter-kit
-composer setup
+docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/var/www/html" -w /var/www/html laravelsail/php84-composer:latest composer install --ignore-platform-reqs
+cp .env.example .env
+vendor/bin/sail up -d
+vendor/bin/sail composer setup
+vendor/bin/sail npm run dev
 ```
 
-`composer setup` installs dependencies, creates `.env`, generates the application key, runs the migrations and builds the frontend. `php artisan db:seed` creates a development account (username `test`, email `test@example.com`, password `password`); do not use it outside development.
+The app is served at http://localhost:8000.
 
-After pulling changes, run `php artisan migrate`. `composer install` and `composer update` regenerate the language files (`patch-vendor` and `lang:update`) on their own; run `composer patch-vendor` and `php artisan lang:update` by hand if only the translation sources changed.
+`composer setup` installs dependencies, creates `.env` if it is missing, generates the application key, runs the migrations and builds the frontend. `vendor/bin/sail artisan db:seed` creates a development account (username `test`, email `test@example.com`, password `password`); do not use it outside development.
+
+After pulling changes, run `vendor/bin/sail artisan migrate`. `composer install` and `composer update` regenerate the language files (`patch-vendor` and `lang:update`) on their own; run `composer patch-vendor` and `php artisan lang:update` by hand if only the translation sources changed.
+
+## Browser verification
+
+A `playwright` service runs the Playwright CLI next to the app. It is off unless you ask for it.
+
+```bash
+vendor/bin/sail --profile playwright up -d
+bin/playwright open http://localhost/
+bin/playwright screenshot --filename=welcome.png   # storage/playwright/welcome.png
+bin/playwright close
+```
+
+- Inside the browser the app is at `http://localhost/`, not port 8000.
+- The service shares the network of `laravel.test`. If `laravel.test` restarts and the browser gets "connection refused", run `vendor/bin/sail --profile playwright up -d --force-recreate --no-deps playwright`.
+- Stop everything with `vendor/bin/sail --profile playwright stop`.
+- The agent skill in `.ai/skills/playwright-cli` comes from the CLI itself. After bumping `@playwright/cli` and rebuilding the service, run `bin/update-playwright-skill`; it fetches the skill again and reapplies `scripts/playwright-skill.patch`, which holds all local changes.
 
 ## Known limitation
 

@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+args=("$@")
+
+# Add the bundled browser to "open", also after global options such as -s=name.
+for i in "${!args[@]}"; do
+    case "${args[i]}" in
+        -*) ;;
+        open)
+            args=("${args[@]:0:i+1}" --browser=chromium "${args[@]:i+1}")
+            break
+            ;;
+        *) break ;;
+    esac
+done
+
+exec ./vendor/bin/sail exec playwright playwright-cli "${args[@]}"
