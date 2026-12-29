@@ -5,6 +5,7 @@ namespace App\Actions\Backup;
 use App\Actions\StoreArticleImage;
 use App\Models\ArticleImage;
 use App\Models\Book;
+use App\Models\BookChapter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
@@ -103,7 +104,28 @@ class CreateBookPackage
             throw new RuntimeException("Failed to save zip: {$path}");
         }
 
+        $this->assertImportable($path, count($data['chapters']));
+
         return ['images' => count($images), 'missing_images' => $missing];
+    }
+
+    private function assertImportable(string $path, int $chapters): void
+    {
+        if ($chapters > BookChapter::MAX_PER_BOOK) {
+            throw new BookPackageRejected(__('The book has too many chapters to export.'));
+        }
+
+        $zip = new ZipArchive;
+
+        if ($zip->open($path) !== true) {
+            throw new RuntimeException("Failed to reopen zip: {$path}");
+        }
+
+        try {
+            ImportBookPackage::reader()->assertEntriesAreSafe($zip);
+        } finally {
+            $zip->close();
+        }
     }
 
     /**

@@ -435,6 +435,7 @@
     "Export book package": "ブックパッケージをエクスポート",
     "The file is not a valid InkRail book package.": "InkRailのブックパッケージではありません。",
     "The book package has too many files.": "ブックパッケージのファイル数が多すぎます。",
+    "The book has too many chapters to export.": "この本はチャプターが多すぎるためエクスポートできません。",
     "The book package contains an unexpected file.": "ブックパッケージに想定外のファイルが含まれています。",
     "The book package is too large.": "ブックパッケージが大きすぎます。",
     "The book text is :size MiB, over the :limit MiB limit.": "ブックの本文が :size MiB あり、上限の :limit MiB を超えています。",

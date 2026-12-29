@@ -29,9 +29,11 @@ class BookPackageController extends Controller
             $create($book, $temporary);
         } catch (Throwable $exception) {
             @unlink($temporary);
-            report($exception);
+            if (! $exception instanceof BookPackageRejected) {
+                report($exception);
+            }
             $this->logSecurityEvent->failure('books.package_export_failed', $book);
-            Inertia::flash('toast', ['type' => 'error', 'message' => __('The book package could not be created.')]);
+            Inertia::flash('toast', ['type' => 'error', 'message' => $exception instanceof BookPackageRejected ? $exception->getMessage() : __('The book package could not be created.')]);
 
             return to_route('books.show', $book);
         }

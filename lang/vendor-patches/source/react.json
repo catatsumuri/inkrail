@@ -436,6 +436,7 @@
     "Export book package": "Export book package",
     "The file is not a valid InkRail book package.": "The file is not a valid InkRail book package.",
     "The book package has too many files.": "The book package has too many files.",
+    "The book has too many chapters to export.": "The book has too many chapters to export.",
     "The book package contains an unexpected file.": "The book package contains an unexpected file.",
     "The book package is too large.": "The book package is too large.",
     "The book text is :size MiB, over the :limit MiB limit.": "The book text is :size MiB, over the :limit MiB limit.",

@@ -5,6 +5,7 @@ use App\Actions\Backup\CreateBookPackage;
 use App\Models\Activity;
 use App\Models\ArticleImage;
 use App\Models\Book;
+use App\Models\BookChapter;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -248,4 +249,51 @@ test('a sandbox user imports a published book as unpublished', function () {
     importBookPackage($sandbox, $path)->assertRedirect();
 
     expect(Book::firstOrFail()->is_published)->toBeFalse()->and(Book::firstOrFail()->published_at)->toBeNull();
+});
+
+test('a book the edit forms accept survives a round trip', function () {
+    $book = ownedBook($this->owner, ['slug' => 'my_first--book_', 'toc_depth' => 0, 'price' => 5000]);
+    $book->chapters()->create(['slug' => '_chapter_1', 'free' => false])
+        ->replaceTranslations(['en' => ['title' => '', 'content' => 'Untitled body'], 'ja' => ['title' => '題', 'content' => '']]);
+    $path = bookPackageOf($book);
+    DB::table('books')->delete();
+
+    importBookPackage($this->owner, $path)->assertSessionHasNoErrors();
+
+    $imported = Book::firstOrFail();
+    expect($imported->slug)->toBe('my_first--book_')
+        ->and($imported->toc_depth)->toBe(0)
+        ->and($imported->price)->toBe(5000)
+        ->and($imported->chapters()->pluck('slug'))->toContain('_chapter_1');
+    $this->assertDatabaseHas('book_chapter_translations', ['title' => '', 'content' => 'Untitled body']);
+});
+
+test('values the edit forms refuse are refused on import', function (string $case) {
+    $path = bookPackageOf(ownedBook($this->owner));
+    DB::table('books')->delete();
+    $bad = editedBookData($path, function (array &$data) use ($case): void {
+        match ($case) {
+            'toc depth' => $data['books'][0]['toc_depth'] = 4,
+            'price' => $data['books'][0]['price'] = 1,
+            'chapter count' => $data['books'][0]['chapters'] = array_map(
+                fn (int $index): array => [...$data['books'][0]['chapters'][0], 'slug' => "chapter-{$index}"],
+                range(1, BookChapter::MAX_PER_BOOK + 1),
+            ),
+        };
+    });
+
+    importBookPackage($this->owner, $bad)->assertSessionHasErrors('package');
+    expect(Book::count())->toBe(0);
+})->with(['toc depth', 'price', 'chapter count']);
+
+test('a book too large to import is not exported', function () {
+    $book = ownedBook($this->owner);
+    config(['articles.package_max_data_bytes' => 100]);
+
+    $this->actingAs($this->owner)->get(route('books.package.export', $book))
+        ->assertRedirect(route('books.show', $book))
+        ->assertInertiaFlash('toast.type', 'error');
+
+    expect(Activity::query()->where('event', 'books.package_export_failed')->count())->toBe(1)
+        ->and(Activity::query()->where('event', 'books.package_exported')->count())->toBe(0);
 });

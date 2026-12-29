@@ -3,6 +3,7 @@
 namespace App\Actions\Backup;
 
 use App\Models\Book;
+use App\Models\BookChapter;
 use App\Models\User;
 use App\Support\ArticleEyecatch;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -33,7 +34,7 @@ class ImportBookPackage
         $written = [];
 
         try {
-            $reader = $this->reader();
+            $reader = self::reader();
             $reader->assertEntriesAreSafe($zip);
             $reader->assertManifest($reader->readJson($zip, CreateArticleBackup::MANIFEST_FILE));
             $data = $reader->readJson($zip, CreateArticleBackup::DATA_FILE);
@@ -62,7 +63,8 @@ class ImportBookPackage
         }
     }
 
-    private function reader(): PackageArchiveReader
+    /** Also used by CreateBookPackage, so that it never writes a package this refuses. */
+    public static function reader(): PackageArchiveReader
     {
         return new PackageArchiveReader('book', fn (string $message): BookPackageRejected => new BookPackageRejected($message), [
             'invalid' => 'The file is not a valid InkRail book package.',
@@ -95,12 +97,12 @@ class ImportBookPackage
             'images.*.created_at' => ['required', ...$date],
             'images.*.updated_at' => ['required', ...$date],
             'books.0.sync_id' => ['required', 'uuid'],
-            'books.0.slug' => ['required', 'string', 'max:255', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/'],
+            'books.0.slug' => ['required', 'string', 'max:255', 'regex:/\A[a-z0-9_-]+\z/'],
             'books.0.cover' => ['present', 'nullable', 'string', 'max:255', 'regex:'.ArticleEyecatch::PATTERN],
             'books.0.topics' => ['present', 'array', 'list', 'max:5'],
             'books.0.topics.*' => ['required', 'string', 'max:255'],
-            'books.0.toc_depth' => ['required', 'integer', 'between:1,6'],
-            'books.0.price' => ['required', 'integer', 'min:0'],
+            'books.0.toc_depth' => ['required', 'integer', 'between:0,3'],
+            'books.0.price' => ['required', 'integer', Rule::in(Book::allowedPrices())],
             'books.0.is_published' => ['required', 'boolean'],
             'books.0.published_at' => ['present', 'nullable', ...$date],
             'books.0.created_at' => ['required', ...$date],
@@ -111,15 +113,15 @@ class ImportBookPackage
             'books.0.translations.*.summary' => ['present', 'nullable', 'string'],
             'books.0.translations.*.created_at' => ['present', 'nullable', ...$date],
             'books.0.translations.*.updated_at' => ['present', 'nullable', ...$date],
-            'books.0.chapters' => ['present', 'array', 'max:500'],
-            'books.0.chapters.*.slug' => ['required', 'string', 'max:50', 'regex:/\A[a-z0-9]+(?:-[a-z0-9]+)*\z/', 'distinct'],
+            'books.0.chapters' => ['present', 'array', 'max:'.BookChapter::MAX_PER_BOOK],
+            'books.0.chapters.*.slug' => ['required', 'string', 'max:50', 'regex:/\A[a-z0-9_-]+\z/', 'distinct'],
             'books.0.chapters.*.position' => ['required', 'integer', 'min:0'],
             'books.0.chapters.*.free' => ['required', 'boolean'],
             'books.0.chapters.*.created_at' => ['present', 'nullable', ...$date],
             'books.0.chapters.*.updated_at' => ['present', 'nullable', ...$date],
             'books.0.chapters.*.translations' => ['present', 'array', 'max:'.count($locales)],
             'books.0.chapters.*.translations.*.locale' => ['required', Rule::in($locales)],
-            'books.0.chapters.*.translations.*.title' => ['required', 'string', 'max:255'],
+            'books.0.chapters.*.translations.*.title' => ['present', 'string', 'max:255'],
             'books.0.chapters.*.translations.*.content' => ['present', 'string'],
             'books.0.chapters.*.translations.*.created_at' => ['present', 'nullable', ...$date],
             'books.0.chapters.*.translations.*.updated_at' => ['present', 'nullable', ...$date],

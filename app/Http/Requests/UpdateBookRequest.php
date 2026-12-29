@@ -22,7 +22,7 @@ class UpdateBookRequest extends FormRequest
             'topics.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
             'is_published' => ['sometimes', 'boolean'],
             'toc_depth' => ['required', 'integer', 'between:0,3'],
-            'price' => ['required', 'integer', Rule::in([0, ...range(200, 5000, 100)])],
+            'price' => ['required', 'integer', Rule::in(Book::allowedPrices())],
         ];
     }
 
