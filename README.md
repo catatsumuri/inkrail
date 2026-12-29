@@ -39,6 +39,16 @@ vendor/bin/sail npm run dev
 
 Keep `DEMO_MODE=false` for an ordinary installation. Optional sample content can be loaded with `vendor/bin/sail artisan db:seed --no-interaction`; it creates one welcome article with English and Japanese versions.
 
+### AI agent setup (Laravel Boost)
+
+`composer install` installs [Laravel Boost](https://github.com/laravel/boost), but does not configure its MCP server or agent guidelines. After cloning, run this once with Sail running and choose your agents:
+
+```sh
+vendor/bin/sail artisan boost:install
+```
+
+Then restart your agent. The MCP server runs through Sail, so Sail must be up when the agent connects. The generated files, such as `.mcp.json`, `boost.json` and `AGENTS.md`, are ignored by Git and are local to each clone.
+
 ## Live demo branch
 
 The `live-demo` branch maintains the Inkstream showcase presentation and disposable visitor sandboxes. Laravel Cloud's demo environment follows that branch. Changes to `main` are not automatically deployed to the live demo.
