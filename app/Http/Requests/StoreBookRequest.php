@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Book;
+use App\Support\BookRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -13,10 +14,10 @@ class StoreBookRequest extends FormRequest
     {
         return [
             'title' => ['required', 'string', 'max:255'],
-            'slug' => ['nullable', 'string', 'min:12', 'max:50', 'regex:/\A[a-z0-9_-]+\z/', Rule::unique(Book::class, 'slug')],
-            'summary' => ['nullable', 'string', 'max:5000'],
-            'topics' => ['sometimes', 'array', 'list', 'max:5'],
-            'topics.*' => ['required', 'string', 'max:255', 'distinct:ignore_case'],
+            'slug' => ['nullable', ...BookRules::slug(), Rule::unique(Book::class, 'slug')],
+            'summary' => BookRules::summary(),
+            'topics' => ['sometimes', ...BookRules::topics()],
+            'topics.*' => BookRules::topic(),
             'is_published' => ['sometimes', 'boolean'],
         ];
     }

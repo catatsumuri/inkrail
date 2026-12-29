@@ -1,5 +1,7 @@
 <?php
 
+use App\Actions\Backup\ArchiveImages;
+use App\Actions\Backup\BookPackageRejected;
 use App\Actions\Backup\CreateArticlePackage;
 use App\Actions\Backup\CreateBookPackage;
 use App\Models\Activity;
@@ -80,9 +82,17 @@ function importBookPackage(User $user, string $path): TestResponse
     return test()->actingAs($user)->post(route('books.package.import'), ['package' => new UploadedFile($path, 'package.zip', 'application/zip', null, true)]);
 }
 
+function bookPngBytes(int $width): string
+{
+    ob_start();
+    imagepng(imagecreatetruecolor($width, 1));
+
+    return (string) ob_get_clean();
+}
+
 function ownedBook(User $owner, array $attributes = [], ?string $content = null): Book
 {
-    $book = $owner->books()->create(['slug' => 'my-book', 'topics' => ['laravel'], 'toc_depth' => 3, 'price' => 0, 'is_published' => true, 'published_at' => now()->subDay(), ...$attributes]);
+    $book = $owner->books()->create(['slug' => 'my-test-book', 'topics' => ['laravel'], 'toc_depth' => 3, 'price' => 0, 'is_published' => true, 'published_at' => now()->subDay(), ...$attributes]);
     $book->translations()->create(['locale' => 'en', 'title' => 'English book', 'summary' => 'Summary']);
     $book->translations()->create(['locale' => 'ja', 'title' => '日本語の本', 'summary' => null]);
     $one = $book->chapters()->create(['slug' => 'first', 'free' => true]);
@@ -107,7 +117,7 @@ test('guests cannot export or import a book package, and only the owner can expo
 
 test('a package holds one book without the owner or GitHub links', function () {
     $book = ownedBook($this->owner);
-    DB::table('book_github_files')->insert(['book_id' => $book->id, 'repository' => 'a/b', 'branch' => 'main', 'path' => 'books/my-book/config.yaml', 'remote_sha' => 'x', 'created_at' => now(), 'updated_at' => now()]);
+    DB::table('book_github_files')->insert(['book_id' => $book->id, 'repository' => 'a/b', 'branch' => 'main', 'path' => 'books/my-test-book/config.yaml', 'remote_sha' => 'x', 'created_at' => now(), 'updated_at' => now()]);
 
     $zip = new ZipArchive;
     $zip->open(bookPackageOf($book));
@@ -127,7 +137,7 @@ test('importing creates the book for the importer with chapters and translations
 
     importBookPackage($importer, $path)->assertRedirect();
 
-    $book = Book::where('slug', 'my-book')->firstOrFail();
+    $book = Book::where('slug', 'my-test-book')->firstOrFail();
     expect($book->user_id)->toBe($importer->id)
         ->and($book->is_published)->toBeTrue()
         ->and($book->toc_depth)->toBe(3)
@@ -149,7 +159,7 @@ test('a sync id or slug that already exists is rejected and nothing changes', fu
     $other = editedBookData($path, function (array &$data): void {
         $data['books'][0]['sync_id'] = '00000000-0000-4000-8000-000000000001';
     });
-    importBookPackage($this->owner, $other)->assertSessionHasErrors(['package' => 'The slug "my-book" is already used by another book. Nothing was imported.']);
+    importBookPackage($this->owner, $other)->assertSessionHasErrors(['package' => 'The slug "my-test-book" is already used by another book. Nothing was imported.']);
 
     expect(Book::count())->toBe(1)
         ->and(Activity::query()->where('event', 'books.package_import_rejected')->count())->toBe(2);
@@ -159,23 +169,26 @@ test('a sync id or slug that already exists is rejected and nothing changes', fu
 test('the cover and chapter images travel with the package', function () {
     $bytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=');
     $cover = hash('sha256', $bytes).'.png';
-    $inline = hash('sha256', $bytes.'x').'.png';
+    $inlineBytes = bookPngBytes(2);
+    $inline = hash('sha256', $inlineBytes).'.png';
     Storage::disk('book-package-images')->put('article-images/'.$cover, $bytes);
+    Storage::disk('book-package-images')->put('article-images/'.$inline, $inlineBytes);
     $book = ownedBook($this->owner, ['cover' => $cover], "![x](/images/{$inline})");
     $path = bookPackageOf($book);
 
     $zip = new ZipArchive;
     $zip->open($path);
     expect($zip->locateName('_files/'.$cover))->not->toBeFalse()
-        ->and($zip->locateName('_files/'.$inline))->toBeFalse();
+        ->and($zip->locateName('_files/'.$inline))->not->toBeFalse();
 
     DB::table('books')->delete();
-    Storage::disk('book-package-images')->delete('article-images/'.$cover);
+    Storage::disk('book-package-images')->delete(['article-images/'.$cover, 'article-images/'.$inline]);
     $importer = User::factory()->withUsername('importer')->create();
 
     importBookPackage($importer, $path)->assertRedirect();
 
     expect(Storage::disk('book-package-images')->get('article-images/'.$cover))->toBe($bytes)
+        ->and(Storage::disk('book-package-images')->get('article-images/'.$inline))->toBe($inlineBytes)
         ->and(Book::firstOrFail()->cover)->toBe($cover)
         ->and(ArticleImage::where('path', $cover)->exists())->toBeTrue();
 });
@@ -275,6 +288,11 @@ test('values the edit forms refuse are refused on import', function (string $cas
         match ($case) {
             'toc depth' => $data['books'][0]['toc_depth'] = 4,
             'price' => $data['books'][0]['price'] = 1,
+            'short slug' => $data['books'][0]['slug'] = 'short',
+            'long summary' => $data['books'][0]['translations'][0]['summary'] = str_repeat('a', 5001),
+            'duplicate topics' => $data['books'][0]['topics'] = ['PHP', 'php'],
+            'no translations' => $data['books'][0]['translations'] = [],
+            'untitled chapter' => $data['books'][0]['chapters'][1]['translations'][0]['title'] = '',
             'chapter count' => $data['books'][0]['chapters'] = array_map(
                 fn (int $index): array => [...$data['books'][0]['chapters'][0], 'slug' => "chapter-{$index}"],
                 range(1, BookChapter::MAX_PER_BOOK + 1),
@@ -284,7 +302,7 @@ test('values the edit forms refuse are refused on import', function (string $cas
 
     importBookPackage($this->owner, $bad)->assertSessionHasErrors('package');
     expect(Book::count())->toBe(0);
-})->with(['toc depth', 'price', 'chapter count']);
+})->with(['toc depth', 'price', 'chapter count', 'short slug', 'long summary', 'duplicate topics', 'no translations', 'untitled chapter']);
 
 test('a book too large to import is not exported', function () {
     $book = ownedBook($this->owner);
@@ -296,4 +314,44 @@ test('a book too large to import is not exported', function () {
 
     expect(Activity::query()->where('event', 'books.package_export_failed')->count())->toBe(1)
         ->and(Activity::query()->where('event', 'books.package_exported')->count())->toBe(0);
+});
+
+test('chapter slugs that only look alike as numbers are both imported', function () {
+    $book = ownedBook($this->owner);
+    foreach (['01', '1'] as $slug) {
+        $book->chapters()->create(['slug' => $slug, 'free' => false])->replaceTranslations(['en' => ['title' => $slug, 'content' => '']]);
+    }
+    $path = bookPackageOf($book);
+    DB::table('books')->delete();
+
+    importBookPackage($this->owner, $path)->assertSessionHasNoErrors();
+
+    expect(Book::firstOrFail()->chapters()->pluck('slug')->all())->toContain('01', '1');
+});
+
+test('a book that would not arrive intact is not exported', function (string $case, string $message) {
+    $disk = Storage::disk('book-package-images');
+    $disk->put('repository-images/books/a/cover.png', bookPngBytes(1));
+    $hash = str_repeat('a', 64).'.png';
+    $book = match ($case) {
+        'missing image' => ownedBook($this->owner, [], "![x](/images/{$hash})"),
+        'repository image' => ownedBook($this->owner, [], '![x](/images/books/a/cover.png =250x)'),
+        'repository cover' => ownedBook($this->owner, ['cover' => 'books/a/cover.png']),
+        'short slug' => ownedBook($this->owner, ['slug' => 'short']),
+        'oversized image' => tap(ownedBook($this->owner, ['cover' => $hash]), fn () => $disk->put('article-images/'.$hash, str_repeat('x', ArchiveImages::MAX_IMAGE_BYTES + 1))),
+    };
+
+    expect(fn () => bookPackageOf($book))->toThrow(BookPackageRejected::class, $message);
+})->with([
+    ['missing image', '1 image file(s) are missing'],
+    ['repository image', 'books/a/cover.png'],
+    ['repository cover', 'books/a/cover.png'],
+    ['short slug', 'some values are invalid'],
+    ['oversized image', 'over the 5 MiB limit'],
+]);
+
+test('an example image path in the text does not stop an export', function () {
+    $book = ownedBook($this->owner, [], '`![x](/images/nowhere.png)` and https://example.com/images/a.png');
+
+    expect(bookPackageOf($book))->toBeFile();
 });

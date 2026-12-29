@@ -30,12 +30,9 @@ class PackageArchiveReader
 
     public function assertEntriesAreSafe(ZipArchive $zip): void
     {
-        if ($zip->numFiles > self::MAX_ENTRIES) {
-            throw ($this->reject)(__($this->messages['tooMany']));
-        }
+        $this->assertCount($zip->numFiles);
 
-        $total = 0;
-        $dataLimit = config()->integer('articles.package_max_data_bytes');
+        $entries = [];
 
         for ($index = 0; $index < $zip->numFiles; $index++) {
             $stat = $zip->statIndex($index);
@@ -48,7 +45,26 @@ class PackageArchiveReader
                 throw ($this->reject)(__($this->messages['unexpected']));
             }
 
-            $size = (int) ($stat['size'] ?? 0);
+            $entries[] = [$name, (int) ($stat['size'] ?? 0)];
+        }
+
+        $this->assertWithinLimits($entries);
+    }
+
+    /**
+     * The count and size limits alone, so that an export can check them before
+     * it reads any file.
+     *
+     * @param  list<array{string, int}>  $entries  Entry name and unpacked size.
+     */
+    public function assertWithinLimits(array $entries): void
+    {
+        $this->assertCount(count($entries));
+
+        $total = 0;
+        $dataLimit = config()->integer('articles.package_max_data_bytes');
+
+        foreach ($entries as [$name, $size]) {
             $limit = match ($name) {
                 CreateArticleBackup::MANIFEST_FILE => self::MAX_MANIFEST_BYTES,
                 CreateArticleBackup::DATA_FILE => $dataLimit,
@@ -68,6 +84,13 @@ class PackageArchiveReader
 
         if ($total > self::MAX_UNCOMPRESSED_BYTES) {
             throw ($this->reject)($this->tooLarge($this->messages['totalTooLarge'], $total, self::MAX_UNCOMPRESSED_BYTES));
+        }
+    }
+
+    private function assertCount(int $count): void
+    {
+        if ($count > self::MAX_ENTRIES) {
+            throw ($this->reject)(__($this->messages['tooMany']));
         }
     }
 

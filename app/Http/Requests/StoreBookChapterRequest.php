@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\Book;
 use App\Models\BookChapter;
+use App\Support\BookRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -27,7 +28,7 @@ class StoreBookChapterRequest extends FormRequest
         $chapter = $this->route('chapter');
 
         return [
-            'slug' => ['nullable', 'string', 'max:50', 'regex:/\A[a-z0-9_-]+\z/', Rule::unique(BookChapter::class, 'slug')->where('book_id', $book->id)->ignore($chapter)],
+            'slug' => ['nullable', ...BookRules::chapterSlug(), Rule::unique(BookChapter::class, 'slug')->where('book_id', $book->id)->ignore($chapter)],
             'free' => ['sometimes', 'boolean'],
             'translations' => ['required', 'array:'.implode(',', config('articles.locales'))],
             'translations.*' => ['array:title,content'],

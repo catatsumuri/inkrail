@@ -6,10 +6,12 @@ use App\Models\Book;
 use App\Models\BookChapter;
 use App\Models\User;
 use App\Support\ArticleEyecatch;
+use App\Support\BookRules;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Throwable;
 use ZipArchive;
 
@@ -38,7 +40,7 @@ class ImportBookPackage
             $reader->assertEntriesAreSafe($zip);
             $reader->assertManifest($reader->readJson($zip, CreateArticleBackup::MANIFEST_FILE));
             $data = $reader->readJson($zip, CreateArticleBackup::DATA_FILE);
-            $book = $this->validated($data);
+            $book = self::validated($data);
             $images = $this->archiveImages->verified($zip, $data['images'] ?? [], strict: true);
 
             try {
@@ -78,10 +80,12 @@ class ImportBookPackage
     }
 
     /**
+     * Also used by CreateBookPackage, so that it never writes values this refuses.
+     *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
      */
-    private function validated(array $data): array
+    public static function validated(array $data): array
     {
         $locales = config('articles.locales');
         $date = ['date'];
@@ -97,24 +101,24 @@ class ImportBookPackage
             'images.*.created_at' => ['required', ...$date],
             'images.*.updated_at' => ['required', ...$date],
             'books.0.sync_id' => ['required', 'uuid'],
-            'books.0.slug' => ['required', 'string', 'max:255', 'regex:/\A[a-z0-9_-]+\z/'],
+            'books.0.slug' => ['required', ...BookRules::slug()],
             'books.0.cover' => ['present', 'nullable', 'string', 'max:255', 'regex:'.ArticleEyecatch::PATTERN],
-            'books.0.topics' => ['present', 'array', 'list', 'max:5'],
-            'books.0.topics.*' => ['required', 'string', 'max:255'],
-            'books.0.toc_depth' => ['required', 'integer', 'between:0,3'],
-            'books.0.price' => ['required', 'integer', Rule::in(Book::allowedPrices())],
+            'books.0.topics' => ['present', ...BookRules::topics()],
+            'books.0.topics.*' => BookRules::topic(),
+            'books.0.toc_depth' => ['required', ...BookRules::tocDepth()],
+            'books.0.price' => ['required', ...BookRules::price()],
             'books.0.is_published' => ['required', 'boolean'],
             'books.0.published_at' => ['present', 'nullable', ...$date],
             'books.0.created_at' => ['required', ...$date],
             'books.0.updated_at' => ['required', ...$date],
-            'books.0.translations' => ['present', 'array', 'max:'.count($locales)],
+            'books.0.translations' => ['required', 'array', 'max:'.count($locales)],
             'books.0.translations.*.locale' => ['required', Rule::in($locales), 'distinct'],
             'books.0.translations.*.title' => ['required', 'string', 'max:255'],
-            'books.0.translations.*.summary' => ['present', 'nullable', 'string'],
+            'books.0.translations.*.summary' => ['present', ...BookRules::summary()],
             'books.0.translations.*.created_at' => ['present', 'nullable', ...$date],
             'books.0.translations.*.updated_at' => ['present', 'nullable', ...$date],
             'books.0.chapters' => ['present', 'array', 'max:'.BookChapter::MAX_PER_BOOK],
-            'books.0.chapters.*.slug' => ['required', 'string', 'max:50', 'regex:/\A[a-z0-9_-]+\z/', 'distinct'],
+            'books.0.chapters.*.slug' => ['required', ...BookRules::chapterSlug(), 'distinct:strict'],
             'books.0.chapters.*.position' => ['required', 'integer', 'min:0'],
             'books.0.chapters.*.free' => ['required', 'boolean'],
             'books.0.chapters.*.created_at' => ['present', 'nullable', ...$date],
@@ -128,7 +132,7 @@ class ImportBookPackage
         ]);
 
         if ($validator->fails()) {
-            throw new BookPackageRejected(__('The file is not a valid InkRail book package.'));
+            throw new BookPackageRejected(__('The file is not a valid InkRail book package.'), previous: new ValidationException($validator));
         }
 
         $book = $validator->validated()['books'][0];
@@ -136,7 +140,9 @@ class ImportBookPackage
         foreach ($book['chapters'] as $chapter) {
             $chapterLocales = array_column($chapter['translations'], 'locale');
 
-            if (count($chapterLocales) !== count(array_unique($chapterLocales))) {
+            $untitled = array_filter(array_column($chapter['translations'], 'title'), filled(...)) === [];
+
+            if ($untitled || count($chapterLocales) !== count(array_unique($chapterLocales))) {
                 throw new BookPackageRejected(__('The file is not a valid InkRail book package.'));
             }
         }
