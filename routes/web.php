@@ -9,6 +9,7 @@ use App\Http\Controllers\ArticleImageController;
 use App\Http\Controllers\ArticlePackageController;
 use App\Http\Controllers\BookChapterController;
 use App\Http\Controllers\BookController;
+use App\Http\Controllers\BookPackageController;
 use App\Http\Controllers\BookZennPushController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeleteNotificationController;
@@ -75,8 +76,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('books', [BookController::class, 'index'])->name('books.index');
     Route::get('books/create', [BookController::class, 'create'])->name('books.create');
+    Route::post('books/import', [BookPackageController::class, 'import'])->middleware('throttle:10,1')->name('books.package.import');
     Route::post('books', [BookController::class, 'store'])->name('books.store');
     Route::get('books/{book}', [BookController::class, 'show'])->name('books.show');
+    Route::get('books/{book}/package', [BookPackageController::class, 'export'])->middleware('throttle:30,1')->name('books.package.export');
     Route::get('books/{book}/edit', [BookController::class, 'edit'])->name('books.edit');
     Route::patch('books/{book}', [BookController::class, 'update'])->name('books.update');
     Route::patch('books/{book}/cover', [BookController::class, 'updateCover'])->name('books.cover.update');

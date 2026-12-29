@@ -3,6 +3,7 @@ import { lang } from '@erag/lang-sync-inertia/react';
 import { PackageOpen, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import ArticlePackageController from '@/actions/App/Http/Controllers/ArticlePackageController';
+import BookPackageController from '@/actions/App/Http/Controllers/BookPackageController';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,10 +22,14 @@ const MAX_BYTES = 100 * 1024 * 1024;
 
 export default function ArticlePackageImport({
     dataLimitMiB,
+    kind = 'article',
 }: {
     dataLimitMiB: number;
+    kind?: 'article' | 'book';
 }) {
     const { __ } = lang();
+    const book = kind === 'book';
+    const controller = book ? BookPackageController : ArticlePackageController;
     const [open, setOpen] = useState(false);
     const [fileError, setFileError] = useState<string | null>(null);
     const [hasFile, setHasFile] = useState(false);
@@ -63,18 +68,26 @@ export default function ArticlePackageImport({
             <DialogTrigger asChild>
                 <Button type="button" variant="outline">
                     <PackageOpen aria-hidden="true" />
-                    {__('Import article')}
+                    {book ? __('Import book') : __('Import article')}
                 </Button>
             </DialogTrigger>
             <DialogContent>
-                <DialogTitle>{__('Import an article package')}</DialogTitle>
+                <DialogTitle>
+                    {book
+                        ? __('Import a book package')
+                        : __('Import an article package')}
+                </DialogTitle>
                 <DialogDescription>
-                    {__(
-                        'Adds the article in the package, with its history and images, as a new article owned by you. An article that already exists here, or whose slug is already used, is never changed: the import is rejected instead.',
-                    )}
+                    {book
+                        ? __(
+                              'Adds the book in the package, with its chapters and images, as a new book owned by you. A book that already exists here, or whose slug is already used, is never changed: the import is rejected instead.',
+                          )
+                        : __(
+                              'Adds the article in the package, with its history and images, as a new article owned by you. An article that already exists here, or whose slug is already used, is never changed: the import is rejected instead.',
+                          )}
                 </DialogDescription>
                 <Form
-                    {...ArticlePackageController.import.form()}
+                    {...controller.import.form()}
                     onSuccess={() => setOpen(false)}
                     className="space-y-4"
                 >
@@ -129,10 +142,15 @@ export default function ArticlePackageImport({
                                         />
                                     </div>
                                     <p className="max-w-lg text-sm font-medium">
-                                        {__(
-                                            'Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history :limit MiB, each image 5 MiB.',
-                                            { limit: dataLimitMiB },
-                                        )}
+                                        {book
+                                            ? __(
+                                                  'Drop a book package ZIP here or choose a file. Limits: ZIP 100 MiB, book text :limit MiB, each image 5 MiB.',
+                                                  { limit: dataLimitMiB },
+                                              )
+                                            : __(
+                                                  'Drop an article package ZIP here or choose a file. Limits: ZIP 100 MiB, article text and edit history :limit MiB, each image 5 MiB.',
+                                                  { limit: dataLimitMiB },
+                                              )}
                                     </p>
                                     <Input
                                         ref={inputRef}
@@ -141,7 +159,11 @@ export default function ArticlePackageImport({
                                         accept=".zip"
                                         required
                                         disabled={processing}
-                                        aria-label={__('Article package file')}
+                                        aria-label={
+                                            book
+                                                ? __('Book package file')
+                                                : __('Article package file')
+                                        }
                                         className="max-w-xs cursor-pointer bg-background text-left"
                                         onChange={(event) =>
                                             selectFile(event.target.files?.[0])
@@ -169,7 +191,9 @@ export default function ArticlePackageImport({
                                     }
                                 >
                                     {processing && <Spinner />}
-                                    {__('Import article')}
+                                    {book
+                                        ? __('Import book')
+                                        : __('Import article')}
                                 </Button>
                             </DialogFooter>
                         </>

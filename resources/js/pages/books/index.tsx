@@ -6,6 +6,7 @@ import {
     index,
     show,
 } from '@/actions/App/Http/Controllers/BookController';
+import ArticlePackageImport from '@/components/article-package-import';
 import ArticleCover from '@/components/article-cover';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,7 +21,13 @@ type Book = {
     cover_url: string | null;
 };
 
-export default function BooksIndex({ books }: { books: Book[] }) {
+export default function BooksIndex({
+    books,
+    packageDataLimitMiB,
+}: {
+    books: Book[];
+    packageDataLimitMiB: number;
+}) {
     const { __ } = lang();
 
     setLayoutProps({
@@ -28,12 +35,18 @@ export default function BooksIndex({ books }: { books: Book[] }) {
     });
 
     const createButton = (
-        <Button asChild>
-            <Link href={create()}>
-                <Plus aria-hidden="true" />
-                {__('Create book')}
-            </Link>
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+            <ArticlePackageImport
+                kind="book"
+                dataLimitMiB={packageDataLimitMiB}
+            />
+            <Button asChild>
+                <Link href={create()}>
+                    <Plus aria-hidden="true" />
+                    {__('Create book')}
+                </Link>
+            </Button>
+        </div>
     );
 
     return (

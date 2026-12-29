@@ -46,6 +46,12 @@ class Book extends Model
 
     protected $attributes = ['topics' => '[]', 'toc_depth' => 2, 'price' => 0];
 
+    /** @return list<int> Zenn's prices: free, or 200 to 5000 in steps of 100. */
+    public static function allowedPrices(): array
+    {
+        return [0, ...range(200, 5000, 100)];
+    }
+
     protected function casts(): array
     {
         return ['topics' => 'array', 'toc_depth' => 'integer', 'price' => 'integer', 'is_published' => 'boolean', 'published_at' => 'immutable_datetime'];
