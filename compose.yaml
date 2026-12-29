@@ -23,6 +23,22 @@ services:
             - sail
         depends_on:
             - mailpit
+    playwright:
+        build:
+            context: './docker/playwright'
+            dockerfile: Dockerfile
+        profiles:
+            - playwright
+        network_mode: 'service:laravel.test'
+        user: '${WWWUSER}:${WWWGROUP}'
+        environment:
+            HOME: /tmp
+        working_dir: /artifacts
+        volumes:
+            - './storage/playwright:/artifacts'
+        init: true
+        shm_size: '1gb'
+        command: ['sleep', 'infinity']
     mailpit:
         image: 'axllent/mailpit:latest'
         ports:

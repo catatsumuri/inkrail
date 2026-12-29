@@ -49,6 +49,22 @@ To run the checks:
 vendor/bin/sail composer ci:check
 ```
 
+## Browser verification
+
+A `playwright` service runs the Playwright CLI next to the app. It is off unless you ask for it.
+
+```bash
+vendor/bin/sail --profile playwright up -d
+bin/playwright open http://localhost/
+bin/playwright screenshot --filename=welcome.png   # storage/playwright/welcome.png
+bin/playwright close
+```
+
+- Inside the browser the app is at `http://localhost/`, not port 8000.
+- The service shares the network of `laravel.test`. If `laravel.test` restarts and the browser gets "connection refused", run `vendor/bin/sail --profile playwright up -d --force-recreate --no-deps playwright`.
+- Stop everything with `vendor/bin/sail --profile playwright stop`.
+- The agent skill in `.ai/skills/playwright-cli` comes from the CLI itself. After bumping `@playwright/cli` and rebuilding the service, run `bin/update-playwright-skill`; it fetches the skill again and reapplies `scripts/playwright-skill.patch`, which holds all local changes.
+
 ## Built on
 
 InkRail builds on the [Laravel React Secure Starter Kit](https://github.com/catatsumuri/laravel-react-secure-starter-kit), retaining its authentication, account security notifications, session management, audit logging, and localization support.

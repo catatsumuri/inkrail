@@ -1,0 +1,58 @@
+diff --git a/SKILL.md b/SKILL.md
+index 2698326..df9bb1c 100644
+--- a/SKILL.md
++++ b/SKILL.md
+@@ -1,11 +1,30 @@
+ ---
+ name: playwright-cli
+ description: Automate browser interactions, test web pages and work with Playwright tests.
+-allowed-tools: Bash(playwright-cli:*) Bash(npx playwright:*) Bash(npx --no-install playwright:*)
++allowed-tools: Bash(./bin/playwright:*)
+ ---
+ 
+ # Browser Automation with playwright-cli
+ 
++## Laravel Sail project
++
++Run commands from the repository root. Throughout this skill and its references,
++replace the command `playwright-cli` with `./bin/playwright`. The wrapper runs
++the installed CLI inside Sail. The browser shares the Laravel network namespace,
++so use http://localhost/ for the local app (host port 8000 maps to port 80).
++Files under /artifacts are visible on the host under storage/playwright/.
++Use snapshots for navigation. For visual checks, wait for fonts and transitions,
++then inspect the actual screenshot before reporting results.
++
++```bash
++./bin/playwright open http://localhost/
++./bin/playwright snapshot
++./bin/playwright eval 'async () => { await document.fonts.ready; await Promise.allSettled(document.getAnimations().filter(a => a.effect.getComputedTiming().endTime !== Infinity).map(a => a.finished)) }'
++./bin/playwright screenshot --filename=/artifacts/screenshot.png
++# Inspect storage/playwright/screenshot.png on the host.
++./bin/playwright close
++```
++
+ ## Quick start
+ 
+ ```bash
+@@ -437,19 +456,8 @@ playwright-cli kill-all
+ 
+ ## Installation
+ 
+-Package installation and custom `npm` scripts may require separate approval.
+-
+-If global `playwright-cli` command is not available, try a local version via `npx playwright cli`. It needs Playwright 1.59 or newer:
+-
+-```bash
+-npx --no-install playwright --version
+-```
+-
+-When local version is available, use `npx playwright cli` in all commands. Otherwise, install `playwright-cli` as a global command:
+-
+-```bash
+-npm install -g @playwright/cli@latest
+-```
++The CLI is installed in docker/playwright/Dockerfile. Check it with
++`./bin/playwright --version`. No host npm installation is required.
+ 
+ ## Example: Form submission
+ 
