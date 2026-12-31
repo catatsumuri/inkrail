@@ -117,8 +117,8 @@ const theme = EditorView.theme({
     '&.cm-focused': { outline: 'none' },
     '.cm-scroller': {
         fontFamily: 'var(--font-mono, ui-monospace, monospace)',
-        fontSize: '0.875rem',
-        lineHeight: '1.75rem',
+        fontSize: '1.0625rem',
+        lineHeight: '2rem',
         overflow: 'auto',
     },
     '.cm-content': { padding: '1.25rem 0', caretColor: 'currentColor' },

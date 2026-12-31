@@ -52,7 +52,7 @@ export default function BooksIndex({
     return (
         <>
             <Head title={__('Books')} />
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
+            <div className="mx-auto flex w-full max-w-page flex-col gap-6 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
                 <header className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-3xl font-semibold tracking-tight">
                         {__('Books')}

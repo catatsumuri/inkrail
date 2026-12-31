@@ -44,7 +44,7 @@ export default function PublicBookChapter({
             <SocialHead social={social} />
             <ArticleLanguageNotice resolvedLocale={chapter.resolvedLocale} />
 
-            <main className="mx-auto max-w-[90rem] gap-10 px-6 pt-8 pb-20 sm:pt-12 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
+            <main className="mx-auto max-w-page gap-10 px-6 pt-8 pb-20 sm:pt-12 lg:grid lg:grid-cols-[15rem_minmax(0,1fr)]">
                 <aside className="mb-8 hidden lg:mb-0 lg:block">
                     <nav
                         aria-label={__('Chapters')}
@@ -110,21 +110,21 @@ export default function PublicBookChapter({
                         {book.title}
                     </Link>
                     <article className="space-y-8">
-                        <h1 className="mx-auto max-w-3xl text-3xl leading-tight font-semibold tracking-tight break-words sm:text-4xl">
+                        <h1 className="text-3xl leading-tight font-semibold tracking-tight break-words sm:text-4xl">
                             {chapter.title}
                         </h1>
-                        <div className="mx-auto max-w-3xl">
+                        <div>
                             <ArticleWithToc
                                 content={chapter.content}
                                 syntax="zenn"
-                                layout="withAppSidebar"
+                                layout="withChapterList"
                                 maxHeadingLevel={book.tocDepth}
                             />
                         </div>
                     </article>
                     <nav
                         aria-label={__('Chapter navigation')}
-                        className="mx-auto flex max-w-3xl justify-between gap-4 border-t pt-6 text-sm"
+                        className="flex justify-between gap-4 border-t pt-6 text-sm"
                     >
                         {chapter.previous ? (
                             <Link

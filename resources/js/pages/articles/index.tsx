@@ -89,7 +89,7 @@ export default function Index({
             {sandboxImport && (
                 <pre
                     role="status"
-                    className="mx-auto w-full max-w-5xl px-4 py-4 text-sm whitespace-pre-wrap"
+                    className="mx-auto w-full max-w-page px-4 py-4 text-sm whitespace-pre-wrap"
                 >
                     {sandboxImport.items
                         .map(
@@ -99,7 +99,7 @@ export default function Index({
                         .join('\n')}
                 </pre>
             )}
-            <div className="mx-auto w-full max-w-5xl space-y-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
+            <div className="mx-auto w-full max-w-page space-y-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
                 <nav
                     aria-label={__('Writing spaces')}
                     className="flex w-fit max-w-full gap-1 rounded-xl border bg-muted/50 p-1"

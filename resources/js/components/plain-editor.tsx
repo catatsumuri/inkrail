@@ -154,7 +154,7 @@ export default function PlainEditor({
             aria-describedby={describedBy}
             spellCheck={false}
             className={cn(
-                'block w-full resize-none bg-transparent p-5 font-mono text-sm leading-7 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:p-6',
+                'block w-full resize-none bg-transparent p-5 font-mono text-[1.0625rem] leading-8 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:p-6',
                 className,
             )}
         />

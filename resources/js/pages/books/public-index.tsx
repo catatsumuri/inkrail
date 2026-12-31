@@ -37,7 +37,7 @@ export default function PublicBooksIndex({
         <>
             <SocialHead social={social} />
 
-            <main className="mx-auto max-w-5xl px-6 pt-14 pb-20 sm:pt-20">
+            <main className="mx-auto max-w-page px-6 pt-14 pb-20 sm:pt-20">
                 <div className="mb-10 flex flex-col gap-5 sm:mb-14">
                     <h1 className="font-serif text-5xl leading-[1.1] tracking-tight text-balance sm:text-7xl">
                         {__('Public books')}

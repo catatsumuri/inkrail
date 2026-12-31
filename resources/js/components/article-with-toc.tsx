@@ -16,22 +16,12 @@ import {
 } from '@/components/ui/sheet';
 
 /**
- * The sidebar hangs in the margin beside the content, so it only shows once
- * the viewport leaves room for it. Pages inside the app sidebar need more.
- * `shift` moves the content left by half the sidebar (w-52 + ml-8) so the
- * content and sidebar together stay centered.
+ * The table of contents sits beside the content from this viewport width.
+ * Pages with their own left column need more room.
  */
 const breakpointClasses = {
-    default: {
-        button: 'min-[1280px]:hidden',
-        aside: 'min-[1280px]:block',
-        shift: 'min-[1280px]:right-[7.5rem]',
-    },
-    withAppSidebar: {
-        button: 'min-[1600px]:hidden',
-        aside: 'min-[1600px]:block',
-        shift: 'min-[1600px]:right-[7.5rem]',
-    },
+    default: { button: 'xl:hidden', aside: 'xl:block' },
+    withChapterList: { button: '2xl:hidden', aside: '2xl:block' },
 } as const;
 
 export default function ArticleWithToc({
@@ -74,8 +64,8 @@ export default function ArticleWithToc({
     }
 
     return (
-        <div className={`relative ${classes.shift}`}>
-            <div className="min-w-0">
+        <div className="flex gap-8">
+            <div className="min-w-0 flex-1">
                 <Button
                     ref={triggerRef}
                     type="button"
@@ -89,9 +79,7 @@ export default function ArticleWithToc({
                 </Button>
                 {article}
             </div>
-            <aside
-                className={`absolute top-0 left-full ml-8 hidden h-full w-52 ${classes.aside}`}
-            >
+            <aside className={`hidden w-64 shrink-0 ${classes.aside}`}>
                 <div className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-3 overflow-y-auto pr-1">
                     <p className="text-sm font-semibold">
                         {__('On this page')}

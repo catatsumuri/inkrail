@@ -219,8 +219,8 @@ export default function Show({
     return (
         <>
             <Head title={article.title} />
-            <div className="mx-auto w-full max-w-4xl px-4 pt-6 pb-16 sm:px-8 sm:pt-10">
-                <div className="mb-10 flex items-center justify-between gap-3">
+            <div className="mx-auto w-full max-w-page px-4 pt-6 pb-16 sm:px-8 sm:pt-10">
+                <div className="mb-10 flex flex-wrap items-center justify-between gap-3">
                     <Tooltip>
                         <TooltipTrigger asChild>
                             <Button asChild variant="ghost" size="icon">
@@ -252,7 +252,7 @@ export default function Show({
                             )}
                         </TooltipContent>
                     </Tooltip>
-                    <div className="flex items-center gap-1 text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-1 text-muted-foreground">
                         {article.publication_status === 'published' && (
                             <>
                                 <Tooltip>
@@ -693,7 +693,6 @@ export default function Show({
                     </header>
                     <div className="pt-8">
                         <ArticleWithToc
-                            layout="withAppSidebar"
                             content={article.content}
                             onEditHeading={editHeading}
                             syntax={

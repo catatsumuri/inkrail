@@ -126,7 +126,7 @@ export function NotificationButton() {
                                                 dateTime={
                                                     notification.created_at
                                                 }
-                                                className="mt-1 block text-[11px] text-muted-foreground"
+                                                className="mt-1 block text-xs text-muted-foreground"
                                             >
                                                 {formatDateTime(
                                                     notification.created_at,
