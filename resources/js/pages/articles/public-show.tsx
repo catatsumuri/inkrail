@@ -40,7 +40,7 @@ export default function PublicShow({
             <SocialHead social={social} />
             <ArticleLanguageNotice resolvedLocale={article.resolvedLocale} />
 
-            <main className="mx-auto max-w-5xl space-y-8 px-6 pt-8 pb-20 sm:pt-12">
+            <main className="mx-auto max-w-page space-y-8 px-6 pt-8 pb-20 sm:pt-12">
                 {publicIndexEnabled && (
                     <Link
                         href={index()}
@@ -58,7 +58,7 @@ export default function PublicShow({
                         />
                         {(markdownDownloadEnabled ||
                             (article.topics && article.topics.length > 0)) && (
-                            <div className="flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 lg:px-12">
                                 {article.topics?.map((topic) => (
                                     <span
                                         key={topic}
@@ -100,7 +100,7 @@ export default function PublicShow({
                             </div>
                         )}
                     </header>
-                    <div className="mx-auto max-w-3xl">
+                    <div className="lg:px-12">
                         {article.published_at && (
                             <p className="text-sm text-muted-foreground">
                                 {formatDate(article.published_at)}

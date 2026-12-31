@@ -11,6 +11,27 @@
     --ink-card: var(--card);
 }
 
+.ink-markdown {
+    font-size: 1.0625rem;
+    line-height: 1.9;
+}
+
+.ink-markdown h1 {
+    font-size: 1.75rem;
+}
+
+.ink-markdown h2 {
+    font-size: 1.5rem;
+}
+
+.ink-markdown h3 {
+    font-size: 1.25rem;
+}
+
+.ink-markdown h4 {
+    font-size: 1.125rem;
+}
+
 .ink-markdown .ink-code-block {
     --ink-border: #444c56;
     --ink-foreground: #e1e4e8;

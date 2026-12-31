@@ -49,9 +49,9 @@ export default function PublicIndex({
         <>
             <SocialHead social={social} />
 
-            <main className="mx-auto max-w-5xl px-6 pt-14 pb-20 sm:pt-20">
+            <main className="mx-auto max-w-page px-6 pt-14 pb-20 sm:pt-20">
                 <div className="mb-10 flex flex-col gap-5 sm:mb-14">
-                    <p className="flex items-center gap-3 text-[10px] font-medium tracking-[0.25em] text-muted-foreground uppercase">
+                    <p className="flex items-center gap-3 text-xs font-medium tracking-[0.25em] text-muted-foreground uppercase">
                         <span
                             className="h-px w-8 bg-current"
                             aria-hidden="true"
@@ -135,7 +135,7 @@ export default function PublicIndex({
                                                 'justify-center p-6 sm:p-9',
                                         )}
                                     >
-                                        <div className="flex min-h-5 flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
+                                        <div className="flex min-h-5 flex-wrap items-center gap-2 text-xs text-muted-foreground">
                                             <span className="mr-1 font-mono tabular-nums">
                                                 {String(position + 1).padStart(
                                                     2,

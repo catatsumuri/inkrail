@@ -15,40 +15,18 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 
-/**
- * The sidebar hangs in the margin beside the content, so it only shows once
- * the viewport leaves room for it. Pages inside the app sidebar need more.
- * `shift` moves the content left by half the sidebar (w-52 + ml-8) so the
- * content and sidebar together stay centered.
- */
-const breakpointClasses = {
-    default: {
-        button: 'min-[1280px]:hidden',
-        aside: 'min-[1280px]:block',
-        shift: 'min-[1280px]:right-[7.5rem]',
-    },
-    withAppSidebar: {
-        button: 'min-[1600px]:hidden',
-        aside: 'min-[1600px]:block',
-        shift: 'min-[1600px]:right-[7.5rem]',
-    },
-} as const;
-
 export default function ArticleWithToc({
     content,
     syntax = 'all',
     onEditHeading,
-    layout = 'default',
     maxHeadingLevel,
 }: {
     content: string;
     syntax?: SyntaxProfile;
     onEditHeading?: (payload: EditHeadingPayload) => void;
-    layout?: keyof typeof breakpointClasses;
     /** Headings deeper than this level stay out of the outline; 0 hides it. */
     maxHeadingLevel?: number;
 }) {
-    const classes = breakpointClasses[layout];
     const { __ } = lang();
     const [mobileOpen, setMobileOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -74,14 +52,14 @@ export default function ArticleWithToc({
     }
 
     return (
-        <div className={`relative ${classes.shift}`}>
-            <div className="min-w-0">
+        <div className="flex gap-8">
+            <div className="min-w-0 flex-1">
                 <Button
                     ref={triggerRef}
                     type="button"
                     variant="outline"
                     size="sm"
-                    className={`fixed right-4 bottom-4 z-40 bg-background shadow-lg ${classes.button}`}
+                    className="fixed right-4 bottom-4 z-40 bg-background shadow-lg xl:hidden"
                     onClick={() => setMobileOpen(true)}
                 >
                     <List aria-hidden="true" />
@@ -89,9 +67,7 @@ export default function ArticleWithToc({
                 </Button>
                 {article}
             </div>
-            <aside
-                className={`absolute top-0 left-full ml-8 hidden h-full w-52 ${classes.aside}`}
-            >
+            <aside className="hidden w-64 shrink-0 xl:block">
                 <div className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-3 overflow-y-auto pr-1">
                     <p className="text-sm font-semibold">
                         {__('On this page')}

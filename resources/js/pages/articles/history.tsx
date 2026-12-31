@@ -177,7 +177,7 @@ export default function History({
     return (
         <>
             <Head title={__('History and correspondence')} />
-            <div className="mx-auto w-full max-w-6xl space-y-8 px-4 py-8 sm:px-8">
+            <div className="mx-auto w-full max-w-page space-y-8 px-4 py-8 sm:px-8">
                 <Link
                     href={show(article.id)}
                     className="text-sm text-muted-foreground hover:text-foreground"

@@ -30,7 +30,7 @@ export default function Welcome({
         <>
             <SocialHead social={social} />
             <div className="min-h-screen bg-background text-foreground">
-                <header className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-6 py-6">
+                <header className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-4 px-6 py-6">
                     <span className="inline-flex items-center gap-2.5 text-xl font-semibold tracking-tight">
                         <AppLogoIcon className="size-8" />
                         InkRail
@@ -78,7 +78,7 @@ export default function Welcome({
                         )}
                     </nav>
                 </header>
-                <main className="mx-auto max-w-5xl px-6 pb-16">
+                <main className="mx-auto max-w-page px-6 pb-16">
                     <DemoNotice />
                     <section className="flex max-w-3xl flex-col items-start gap-7 py-16 sm:py-24">
                         <p className="text-sm font-medium tracking-widest text-muted-foreground">

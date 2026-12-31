@@ -58,7 +58,7 @@ export default function BooksShow({
     return (
         <>
             <Head title={book.title} />
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
+            <div className="mx-auto flex w-full max-w-page flex-col gap-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <Button asChild variant="ghost" size="sm">
                         <Link href={index()}>

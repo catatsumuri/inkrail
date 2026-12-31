@@ -21,7 +21,7 @@ export default function PublicArticleHeader({
 
     return (
         <header className="border-b">
-            <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-3 px-6 py-4">
+            <div className="mx-auto flex max-w-page flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <Link
                     href={home()}
                     className="inline-flex items-center gap-2.5 font-semibold tracking-tight"
@@ -73,7 +73,7 @@ export default function PublicArticleHeader({
                     </nav>
                 )}
             </div>
-            <div className="mx-auto max-w-5xl px-6 pb-4">
+            <div className="mx-auto max-w-page px-6 pb-4">
                 <DemoNotice />
             </div>
         </header>

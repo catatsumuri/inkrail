@@ -195,7 +195,7 @@ export default function Dashboard({
     return (
         <>
             <Head title={__('Dashboard')} />
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
+            <div className="mx-auto flex w-full max-w-page flex-col gap-8 px-4 pt-8 pb-16 sm:px-8 sm:pt-12">
                 <header className="flex flex-wrap items-center justify-between gap-4">
                     <h1 className="text-3xl font-semibold tracking-tight">
                         {__('Dashboard')}
@@ -205,7 +205,7 @@ export default function Dashboard({
                     </Button>
                 </header>
                 <div className="grid gap-6 md:grid-cols-2">
-                    <Card>
+                    <Card className="min-w-0">
                         <CardHeader>
                             <CardTitle>{__('Top articles')}</CardTitle>
                             <CardDescription>
@@ -242,7 +242,7 @@ export default function Dashboard({
                             )}
                         </CardContent>
                     </Card>
-                    <Card>
+                    <Card className="min-w-0">
                         <CardHeader>
                             <CardTitle>{__('Top referrers')}</CardTitle>
                             <CardDescription>
