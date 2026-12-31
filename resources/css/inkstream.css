@@ -32,6 +32,14 @@
     font-size: 1.125rem;
 }
 
+/* Wide tables scroll on their own instead of widening the page. */
+@media (width < 40rem) {
+    .ink-markdown table {
+        display: block;
+        overflow-x: auto;
+    }
+}
+
 .ink-markdown .ink-code-block {
     --ink-border: #444c56;
     --ink-foreground: #e1e4e8;

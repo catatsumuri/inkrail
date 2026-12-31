@@ -15,18 +15,30 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 
+/**
+ * The table of contents sits beside the content from this viewport width.
+ * Pages with their own left column need more room.
+ */
+const breakpointClasses = {
+    default: { button: 'xl:hidden', aside: 'xl:block' },
+    withChapterList: { button: '2xl:hidden', aside: '2xl:block' },
+} as const;
+
 export default function ArticleWithToc({
     content,
     syntax = 'all',
     onEditHeading,
+    layout = 'default',
     maxHeadingLevel,
 }: {
     content: string;
     syntax?: SyntaxProfile;
     onEditHeading?: (payload: EditHeadingPayload) => void;
+    layout?: keyof typeof breakpointClasses;
     /** Headings deeper than this level stay out of the outline; 0 hides it. */
     maxHeadingLevel?: number;
 }) {
+    const classes = breakpointClasses[layout];
     const { __ } = lang();
     const [mobileOpen, setMobileOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
@@ -59,7 +71,7 @@ export default function ArticleWithToc({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="fixed right-4 bottom-4 z-40 bg-background shadow-lg xl:hidden"
+                    className={`fixed right-4 bottom-4 z-40 bg-background shadow-lg ${classes.button}`}
                     onClick={() => setMobileOpen(true)}
                 >
                     <List aria-hidden="true" />
@@ -67,7 +79,7 @@ export default function ArticleWithToc({
                 </Button>
                 {article}
             </div>
-            <aside className="hidden w-64 shrink-0 xl:block">
+            <aside className={`hidden w-64 shrink-0 ${classes.aside}`}>
                 <div className="sticky top-6 max-h-[calc(100vh-3rem)] space-y-3 overflow-y-auto pr-1">
                     <p className="text-sm font-semibold">
                         {__('On this page')}

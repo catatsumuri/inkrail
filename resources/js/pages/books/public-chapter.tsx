@@ -117,6 +117,7 @@ export default function PublicBookChapter({
                             <ArticleWithToc
                                 content={chapter.content}
                                 syntax="zenn"
+                                layout="withChapterList"
                                 maxHeadingLevel={book.tocDepth}
                             />
                         </div>
